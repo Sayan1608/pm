@@ -8,12 +8,18 @@ The app uses a Next.js frontend exported as static files, a Python FastAPI backe
 
 Keep the implementation focused on these requirements. Use the versions and idioms current when implementation starts. Preserve the existing frontend experience and color palette unless a change is needed for a requirement. Keep documentation concise and do not add emojis.
 
+## Current status
+
+- Part 1 is complete and approved.
+- Part 2 is complete and approved. The Docker hello-world app, FastAPI endpoints, and Windows start/stop scripts were verified. A real Chromium browser check confirmed the page calls `/api/hello` and displays the response. Linux shell syntax and Compose command construction were checked in a Linux container; Docker-backed execution on macOS/Linux was not available in the current environment.
+- Part 3 is the next step and has not started.
+
 ## Part 1: Planning and frontend documentation
 
 - [x] Review the existing project instructions, plan, and frontend code.
 - [x] Expand Parts 2–10 into implementation checklists, tests, and success criteria.
 - [x] Add `frontend/AGENTS.md` describing the frontend structure and current behavior.
-- [ ] Have the user review and approve this plan before Part 2 begins.
+- [x] Have the user review and approve this plan before Part 2 begins.
 
 **Tests:** No code test is needed for this documentation step. Review the plan against the business requirements and verify the frontend guide matches the repository.
 
@@ -21,14 +27,16 @@ Keep the implementation focused on these requirements. Use the versions and idio
 
 ## Part 2: Docker and backend scaffolding
 
-- [ ] Add a Dockerfile that builds the Next.js static export and runs FastAPI to serve it and the API from one container.
-- [ ] Add the minimal FastAPI application and a health/example API endpoint.
-- [ ] Configure Python dependencies and execution through `uv`.
-- [ ] Add macOS, Windows, and Linux start/stop scripts that build/start and stop the local container consistently.
-- [ ] Ensure the root `.env` supplies runtime configuration without copying the OpenRouter secret into the image or frontend build.
-- [ ] Add a minimal static hello-world page for this stage, to be replaced by the existing frontend in Part 3.
+- [x] Add a Dockerfile for the minimal FastAPI service and its example static HTML page. Part 3 will replace that page with the Next.js static export.
+- [x] Add the minimal FastAPI application and a health/example API endpoint.
+- [x] Configure Python dependencies and execution through `uv`.
+- [x] Add macOS, Windows, and Linux start/stop scripts that build/start and stop the local container consistently.
+- [x] Ensure the root `.env` supplies runtime configuration without copying the OpenRouter secret into the image or frontend build.
+- [x] Add a minimal static hello-world page for this stage, to be replaced by the existing frontend in Part 3.
 
-**Tests:** Build the Docker image; start it using the platform-appropriate script; request `/` and the example API endpoint; stop it using the matching script. Check container logs and confirm a missing OpenRouter key does not prevent the hello-world app from starting.
+**Tests:** Build the Docker image; start it using the Windows PowerShell script; request `/`, `/api/health`, and `/api/hello`; confirm the page contains a browser API call; stop the container using the Windows script. The shell scripts are provided for macOS/Linux. Check that `.env` is excluded from the image and is optional at runtime.
+
+**Verification record:** The image built successfully. PowerShell start and stop worked from the project root and another working directory; start waits for the health check. Direct HTTP checks passed for the page and both API endpoints. Headless Chromium observed HTTP 200 from `/api/hello` and the page displayed `Hello from FastAPI`. The app also started without `OPENROUTER_API_KEY`, and `.env` was absent from the image. Shell scripts passed syntax checks and a Linux-container stub check verified their Docker Compose arguments. macOS/Linux Docker-backed script execution was not tested because macOS was unavailable and Docker Desktop WSL integration was disabled.
 
 **Success criteria:** The container runs locally, serves the example page at `/`, responds successfully from the example API endpoint, and can be stopped using the provided scripts.
 

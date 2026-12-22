@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Project Management App</title>
+  </head>
+  <body>
+    <main>
+      <h1>Hello, project management app</h1>
+      <p>The static page is being served by FastAPI.</p>
+      <p id="api-status">Checking the API…</p>
+    </main>
+    <script>
+      fetch("/api/hello")
+        .then((response) => response.json())
+        .then(({ message }) => {
+          document.querySelector("#api-status").textContent = message;
+        })
+        .catch(() => {
+          document.querySelector("#api-status").textContent = "API request failed";
+        });
+    </script>
+  </body>
+</html>

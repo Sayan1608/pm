@@ -1,0 +1,10 @@
+.env
+.git
+.next
+frontend/node_modules
+frontend/test-results
+frontend/playwright-report
+backend/.venv
+backend/__pycache__
+**/__pycache__
+**/*.py[cod]
