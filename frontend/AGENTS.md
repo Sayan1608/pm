@@ -20,7 +20,7 @@ The board currently has five sample columns. Users can rename column titles, add
 - `src/lib/*.test.ts` and `src/components/*.test.tsx`: Vitest unit and component tests.
 - `tests/kanban.spec.ts`: Playwright browser tests.
 - `public/`: static image assets.
-- `next.config.ts`: Next.js configuration; static export has not yet been configured.
+- `next.config.ts`: Next.js static export configuration.
 - `vitest.config.ts`, `playwright.config.ts`: unit and browser test configuration.
 
 ## Commands
@@ -35,7 +35,7 @@ npm run test:e2e
 npm run build
 ```
 
-Playwright is configured to start the Next.js development server on `127.0.0.1:3000` if it is not already running. The browser project currently targets Chromium.
+Playwright is configured to start the Next.js development server on `127.0.0.1:3000` if it is not already running. Set `PLAYWRIGHT_BASE_URL` to test an already-running deployment instead. The browser project currently targets Chromium.
 
 ## Guidance for frontend changes
 
@@ -43,4 +43,4 @@ Playwright is configured to start the Next.js development server on `127.0.0.1:3
 - Keep UI components small and use the existing components where practical.
 - Preserve keyboard-accessible labels and the current color variables when extending interactions.
 - Add or update Vitest coverage for component and state behavior and Playwright coverage for user-visible flows.
-- The eventual Docker setup serves a static Next.js export from FastAPI, so avoid adding features that require a running Next.js server unless the project plan is updated and approved.
+- Docker builds the static Next.js export and FastAPI serves it; avoid adding features that require a running Next.js server unless the project plan is updated and approved.

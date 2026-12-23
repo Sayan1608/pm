@@ -1,9 +1,27 @@
 import { expect, test } from "@playwright/test";
 
 test("loads the kanban board", async ({ page }) => {
-  await page.goto("/");
+  const staticAssetStatuses: number[] = [];
+  page.on("response", (response) => {
+    if (response.url().includes("/_next/static/")) {
+      staticAssetStatuses.push(response.status());
+    }
+  });
+
+  const response = await page.goto("/");
+  expect(response?.status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Kanban Studio" })).toBeVisible();
   await expect(page.locator('[data-testid^="column-"]')).toHaveCount(5);
+  await page.waitForLoadState("networkidle");
+  expect(staticAssetStatuses.length).toBeGreaterThan(0);
+  expect(staticAssetStatuses.every((status) => status === 200)).toBe(true);
+
+  const health = await page.request.get("/api/health");
+  const hello = await page.request.get("/api/hello");
+  expect(health.status()).toBe(200);
+  expect(await health.json()).toEqual({ status: "ok" });
+  expect(hello.status()).toBe(200);
+  expect(await hello.json()).toEqual({ message: "Hello from FastAPI" });
 });
 
 test("adds a card to a column", async ({ page }) => {

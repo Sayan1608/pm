@@ -1,6 +1,8 @@
 .env
 .git
 .next
+frontend/.next
+frontend/out
 frontend/node_modules
 frontend/test-results
 frontend/playwright-report

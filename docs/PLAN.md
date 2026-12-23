@@ -11,8 +11,9 @@ Keep the implementation focused on these requirements. Use the versions and idio
 ## Current status
 
 - Part 1 is complete and approved.
-- Part 2 is complete and approved. The Docker hello-world app, FastAPI endpoints, and Windows start/stop scripts were verified. A real Chromium browser check confirmed the page calls `/api/hello` and displays the response. Linux shell syntax and Compose command construction were checked in a Linux container; Docker-backed execution on macOS/Linux was not available in the current environment.
-- Part 3 is the next step and has not started.
+- Part 2 is complete and approved. The user manually confirmed all routes and success criteria. The Docker hello-world app and Windows start/stop scripts were verified. A real Chromium browser check confirmed the page calls `/api/hello` and displays the response. Linux shell syntax and Compose command construction were checked in a Linux container; Docker-backed execution on macOS/Linux was not available in the current environment.
+- Part 3 is complete, including dependency remediation and verification.
+- Part 4 is next and has not started.
 
 ## Part 1: Planning and frontend documentation
 
@@ -42,13 +43,15 @@ Keep the implementation focused on these requirements. Use the versions and idio
 
 ## Part 3: Serve the existing frontend
 
-- [ ] Configure Next.js for static export and ensure the app can be built without runtime server features.
-- [ ] Update the Docker build to export the existing frontend and have FastAPI serve its static output at `/`.
-- [ ] Keep API paths separate from static asset and page routes.
-- [ ] Preserve the existing demo board and styling.
-- [ ] Add or adapt automated checks for static build and served-page behavior.
+- [x] Configure Next.js for static export and ensure the app can be built without runtime server features.
+- [x] Update the Docker build to export the existing frontend and have FastAPI serve its static output at `/`.
+- [x] Keep API paths separate from static asset and page routes.
+- [x] Preserve the existing demo board and styling.
+- [x] Add or adapt automated checks for static build and served-page behavior.
 
-**Tests:** Run frontend lint and unit tests, build the static export, build/start the Docker container, and use a browser test against the container to verify the board and its five columns render. Verify static assets load and the API route remains reachable.
+**Tests:** Frontend lint and all six unit tests passed. `npm run build` generated the static export. The Docker image built and started, and Playwright ran all three browser tests against the container: board and five columns rendered, static assets loaded, card creation and drag-and-drop worked, and both API routes responded successfully. Full and production-only `npm audit` checks report zero vulnerabilities after dependency updates.
+
+**Verification record:** The home route was emitted as static output. FastAPI served the exported Next.js files at `/`; logs showed successful 200 responses for JavaScript, CSS, font assets, `/api/health`, and `/api/hello`. Next.js and its ESLint config are pinned to 16.5.3; Vitest and its coverage package are pinned to 4.1.12. All compatible audit fixes were applied without `--force`. The app and dependency tests passed, and the container was stopped after verification.
 
 **Success criteria:** Opening the container at `/` shows the existing Kanban demo, its assets load, and the FastAPI endpoint still responds.
 

@@ -1,4 +1,14 @@
-FROM python:3.14-slim-bookworm
+FROM node:24-bookworm-slim AS frontend-build
+
+WORKDIR /src/frontend
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+
+COPY frontend/ ./
+RUN npm run build
+
+FROM python:3.14-slim-bookworm AS app
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /uvx /bin/
 
@@ -13,6 +23,7 @@ COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 COPY backend/app ./app
+COPY --from=frontend-build /src/frontend/out ./app/static
 
 EXPOSE 8000
 
