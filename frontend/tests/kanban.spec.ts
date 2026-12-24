@@ -69,15 +69,52 @@ test("loads the kanban board", async ({ page }) => {
   expect(await hello.json()).toEqual({ message: "Hello from FastAPI" });
 });
 
-test("adds a card to a column", async ({ page }) => {
+test("persists rename and card create, edit, move, and delete", async ({ page }) => {
   await page.goto("/");
   await signIn(page);
+
+  const backlog = page.getByTestId("column-col-backlog");
+  const title = backlog.getByLabel("Column title");
+  await title.fill("Queued for work");
+  await title.press("Enter");
+  await expect(title).toHaveValue("Queued for work");
+
   const firstColumn = page.locator('[data-testid^="column-"]').first();
   await firstColumn.getByRole("button", { name: /add a card/i }).click();
   await firstColumn.getByPlaceholder("Card title").fill("Playwright card");
   await firstColumn.getByPlaceholder("Details").fill("Added via e2e.");
   await firstColumn.getByRole("button", { name: /add card/i }).click();
-  await expect(firstColumn.getByText("Playwright card")).toBeVisible();
+  const createdCard = page.locator('[data-testid^="card-card-"]').filter({ hasText: "Playwright card" });
+  await expect(createdCard).toBeVisible();
+  const card = page.getByTestId((await createdCard.getAttribute("data-testid"))!);
+  await card.getByRole("button", { name: "Edit" }).click();
+  await card.getByLabel("Card title").fill("Edited Playwright card");
+  await card.getByLabel("Card details").fill("Updated through the backend.");
+  await card.getByRole("button", { name: "Save" }).click();
+  await expect(card.getByText("Edited Playwright card")).toBeVisible();
+
+  const targetColumn = page.getByTestId("column-col-review");
+  const cardBox = await card.boundingBox();
+  const columnBox = await targetColumn.boundingBox();
+  if (!cardBox || !columnBox) throw new Error("Unable to resolve drag coordinates.");
+  await page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + cardBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(columnBox.x + columnBox.width / 2, columnBox.y + 120, { steps: 12 });
+  await page.mouse.up();
+  await expect(targetColumn.getByText("Edited Playwright card")).toBeVisible();
+
+  await page.reload();
+  await signIn(page);
+  await expect(page.getByTestId("column-col-backlog").getByLabel("Column title")).toHaveValue("Queued for work");
+  const persistedCard = page.locator('[data-testid^="card-card-"]').filter({ hasText: "Edited Playwright card" });
+  await expect(persistedCard).toBeVisible();
+  await expect(page.getByTestId("column-col-review").getByText("Edited Playwright card")).toBeVisible();
+
+  await persistedCard.getByRole("button", { name: "Delete Edited Playwright card" }).click();
+  await expect(persistedCard).toHaveCount(0);
+  await page.reload();
+  await signIn(page);
+  await expect(page.getByText("Edited Playwright card")).toHaveCount(0);
 });
 
 test("moves a card between columns", async ({ page }) => {
@@ -103,4 +140,17 @@ test("moves a card between columns", async ({ page }) => {
   );
   await page.mouse.up();
   await expect(targetColumn.getByTestId("card-card-1")).toBeVisible();
+});
+
+test("shows a visible error when a board API mutation fails", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page);
+  await page.route("**/api/users/user/board/columns/col-backlog", (route) =>
+    route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Service unavailable" }) })
+  );
+  const title = page.getByTestId("column-col-backlog").getByLabel("Column title");
+  await title.fill("Temporary title");
+  await title.press("Enter");
+  await expect(page.locator('p[role="alert"]')).toContainText("Service unavailable");
+  await expect(page.locator('[data-testid^="column-"]')).toHaveCount(5);
 });

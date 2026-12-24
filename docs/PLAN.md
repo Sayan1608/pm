@@ -14,7 +14,7 @@ Keep the implementation focused on these requirements. Use the versions and idio
 - Part 2 is complete and approved. The user manually confirmed all routes and success criteria. The Docker hello-world app and Windows start/stop scripts were verified. A real Chromium browser check confirmed the page calls `/api/hello` and displays the response. Linux shell syntax and Compose command construction were checked in a Linux container; Docker-backed execution on macOS/Linux was not available in the current environment.
 - Part 3 is complete, including dependency remediation and verification.
 - Part 4 is complete.
-- Parts 5 and 6 are complete. The user approved the Part 5 schema; Part 6 backend tests and Docker persistence checks passed.
+- Parts 5, 6, and 7 are complete. The user approved the Part 5 schema. Backend, frontend unit, and Docker browser integration checks passed for Parts 6 and 7.
 
 ## Part 1: Planning and frontend documentation
 
@@ -99,13 +99,13 @@ Keep the implementation focused on these requirements. Use the versions and idio
 
 ## Part 7: Connect the frontend to the backend
 
-- [ ] Replace in-memory board initialization and mutation with the backend API.
-- [ ] Load the signed-in user's persisted board and reflect successful changes in the UI.
-- [ ] Add card editing while retaining drag-and-drop, add, delete, and column rename behavior.
-- [ ] Handle loading and API failure states clearly without adding unrelated flows.
-- [ ] Add frontend tests for API behavior and browser integration tests against the running app.
+- [x] Replace in-memory board initialization and mutation with the backend API.
+- [x] Load the signed-in user's persisted board and reflect successful changes in the UI.
+- [x] Add card editing while retaining drag-and-drop, add, delete, and column rename behavior.
+- [x] Handle loading and API failure states clearly without adding unrelated flows.
+- [x] Add frontend tests for API behavior and browser integration tests against the running app.
 
-**Tests:** Run frontend unit tests and backend tests. With the Docker app running, browser-test board load, rename, add, edit, delete, drag-and-drop, refresh persistence, and an API failure state.
+**Tests:** Frontend lint passed; all 14 Vitest unit tests passed; all 6 Chromium tests passed against the Docker served app; the static production build passed; and all 6 backend tests passed. The browser suite verified sign-in, static assets and API health, board loading, rename, add, edit, drag between columns, reload persistence, delete persistence, and a visible message after a simulated 503 mutation failure. Docker tests used isolated SQLite storage and host port 18007 because port 8000 was occupied.
 
 **Success criteria:** Board changes persist across page refreshes, all required board interactions work through the API, and UI failures are visible to the user.
 

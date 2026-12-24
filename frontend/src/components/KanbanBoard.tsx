@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -13,15 +13,26 @@ import {
 } from "@dnd-kit/core";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
-import { createId, initialData, moveCard, type BoardData } from "@/lib/kanban";
+import {
+  createCard,
+  deleteCard,
+  editCard,
+  getBoard,
+  moveCard as moveBoardCard,
+  renameColumn,
+} from "@/lib/boardApi";
+import { moveCard, type BoardData } from "@/lib/kanban";
 
 type KanbanBoardProps = {
   onSignOut?: () => void;
 };
 
 export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
-  const [board, setBoard] = useState<BoardData>(() => initialData);
+  const [board, setBoard] = useState<BoardData | null>(null);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -29,7 +40,49 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
     })
   );
 
-  const cardsById = useMemo(() => board.cards, [board.cards]);
+  const loadBoard = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      setBoard(await getBoard());
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to load the board.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    getBoard()
+      .then((loadedBoard) => {
+        if (active) setBoard(loadedBoard);
+      })
+      .catch((reason: unknown) => {
+        if (active) setError(reason instanceof Error ? reason.message : "Unable to load the board.");
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const saveBoard = async (request: () => Promise<BoardData>): Promise<boolean> => {
+    if (isSaving) return false;
+    setIsSaving(true);
+    setError(null);
+    try {
+      setBoard(await request());
+      return true;
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to save the board.");
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const cardsById = useMemo(() => board?.cards ?? {}, [board?.cards]);
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveCardId(event.active.id as string);
@@ -38,61 +91,36 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     setActiveCardId(null);
+    if (!board || !over || active.id === over.id || isSaving) return;
 
-    if (!over || active.id === over.id) {
-      return;
-    }
-
-    setBoard((prev) => ({
-      ...prev,
-      columns: moveCard(prev.columns, active.id as string, over.id as string),
-    }));
+    const nextColumns = moveCard(board.columns, active.id as string, over.id as string);
+    const destination = nextColumns.find((column) => column.cardIds.includes(active.id as string));
+    if (!destination) return;
+    const position = destination.cardIds.indexOf(active.id as string);
+    void saveBoard(() => moveBoardCard(active.id as string, destination.id, position));
   };
 
-  const handleRenameColumn = (columnId: string, title: string) => {
-    setBoard((prev) => ({
-      ...prev,
-      columns: prev.columns.map((column) =>
-        column.id === columnId ? { ...column, title } : column
-      ),
-    }));
-  };
+  if (isLoading) {
+    return <p role="status" className="p-8 text-center text-[var(--gray-text)]">Loading your board…</p>;
+  }
 
-  const handleAddCard = (columnId: string, title: string, details: string) => {
-    const id = createId("card");
-    setBoard((prev) => ({
-      ...prev,
-      cards: {
-        ...prev.cards,
-        [id]: { id, title, details: details || "No details yet." },
-      },
-      columns: prev.columns.map((column) =>
-        column.id === columnId
-          ? { ...column, cardIds: [...column.cardIds, id] }
-          : column
-      ),
-    }));
-  };
+  if (!board) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center gap-5 px-6 text-center">
+        <p role="alert" className="text-sm text-red-700">Could not load your board: {error}</p>
+        <button type="button" onClick={() => void loadBoard()} className="rounded-full bg-[var(--secondary-purple)] px-5 py-2 text-sm font-semibold text-white">Retry</button>
+        {onSignOut && <button type="button" onClick={onSignOut} className="text-sm text-[var(--gray-text)]">Sign out</button>}
+      </main>
+    );
+  }
 
-  const handleDeleteCard = (columnId: string, cardId: string) => {
-    setBoard((prev) => {
-      return {
-        ...prev,
-        cards: Object.fromEntries(
-          Object.entries(prev.cards).filter(([id]) => id !== cardId)
-        ),
-        columns: prev.columns.map((column) =>
-          column.id === columnId
-            ? {
-                ...column,
-                cardIds: column.cardIds.filter((id) => id !== cardId),
-              }
-            : column
-        ),
-      };
-    });
-  };
-
+  const handleRenameColumn = (columnId: string, title: string) =>
+    saveBoard(() => renameColumn(columnId, title));
+  const handleAddCard = (columnId: string, title: string, details: string) =>
+    saveBoard(() => createCard(columnId, title, details));
+  const handleEditCard = (cardId: string, title: string, details: string) =>
+    saveBoard(() => editCard(cardId, title, details));
+  const handleDeleteCard = (cardId: string) => saveBoard(() => deleteCard(cardId));
   const activeCard = activeCardId ? cardsById[activeCardId] : null;
 
   return (
@@ -104,48 +132,23 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
         <header className="flex flex-col gap-6 rounded-[32px] border border-[var(--stroke)] bg-white/80 p-8 shadow-[var(--shadow)] backdrop-blur">
           <div className="flex flex-wrap items-start justify-between gap-6">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.35em] text-[var(--gray-text)]">
-                Single Board Kanban
-              </p>
-              <h1 className="mt-3 font-display text-4xl font-semibold text-[var(--navy-dark)]">
-                Kanban Studio
-              </h1>
-              <p className="mt-3 max-w-xl text-sm leading-6 text-[var(--gray-text)]">
-                Keep momentum visible. Rename columns, drag cards between stages,
-                and capture quick notes without getting buried in settings.
-              </p>
+              <p className="text-xs font-semibold uppercase tracking-[0.35em] text-[var(--gray-text)]">Single Board Kanban</p>
+              <h1 className="mt-3 font-display text-4xl font-semibold text-[var(--navy-dark)]">Kanban Studio</h1>
+              <p className="mt-3 max-w-xl text-sm leading-6 text-[var(--gray-text)]">Keep momentum visible. Rename columns, drag cards between stages, and capture quick notes without getting buried in settings.</p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <div className="rounded-2xl border border-[var(--stroke)] bg-[var(--surface)] px-5 py-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--gray-text)]">
-                  Focus
-                </p>
-                <p className="mt-2 text-lg font-semibold text-[var(--primary-blue)]">
-                  One board. Five columns. Zero clutter.
-                </p>
+                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--gray-text)]">Focus</p>
+                <p className="mt-2 text-lg font-semibold text-[var(--primary-blue)]">One board. Five columns. Zero clutter.</p>
               </div>
-              {onSignOut && (
-                <button
-                  type="button"
-                  onClick={onSignOut}
-                  className="rounded-full border border-[var(--stroke)] px-4 py-2 text-sm font-semibold text-[var(--navy-dark)] transition hover:border-[var(--primary-blue)] hover:text-[var(--primary-blue)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-blue)]"
-                >
-                  Sign out
-                </button>
-              )}
+              {onSignOut && <button type="button" onClick={onSignOut} className="rounded-full border border-[var(--stroke)] px-4 py-2 text-sm font-semibold text-[var(--navy-dark)] transition hover:border-[var(--primary-blue)] hover:text-[var(--primary-blue)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-blue)]">Sign out</button>}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-4">
-            {board.columns.map((column) => (
-              <div
-                key={column.id}
-                className="flex items-center gap-2 rounded-full border border-[var(--stroke)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--navy-dark)]"
-              >
-                <span className="h-2 w-2 rounded-full bg-[var(--accent-yellow)]" />
-                {column.title}
-              </div>
-            ))}
+            {board.columns.map((column) => <div key={column.id} className="flex items-center gap-2 rounded-full border border-[var(--stroke)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--navy-dark)]"><span className="h-2 w-2 rounded-full bg-[var(--accent-yellow)]" />{column.title}</div>)}
           </div>
+          {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">Could not save your change: {error}</p>}
+          {isSaving && <p role="status" className="text-xs text-[var(--gray-text)]">Saving…</p>}
         </header>
 
         <DndContext
@@ -160,19 +163,15 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
                 key={column.id}
                 column={column}
                 cards={column.cardIds.map((cardId) => board.cards[cardId])}
+                disabled={isSaving}
                 onRename={handleRenameColumn}
                 onAddCard={handleAddCard}
+                onEditCard={handleEditCard}
                 onDeleteCard={handleDeleteCard}
               />
             ))}
           </section>
-          <DragOverlay>
-            {activeCard ? (
-              <div className="w-[260px]">
-                <KanbanCardPreview card={activeCard} />
-              </div>
-            ) : null}
-          </DragOverlay>
+          <DragOverlay>{activeCard ? <div className="w-[260px]"><KanbanCardPreview card={activeCard} /></div> : null}</DragOverlay>
         </DndContext>
       </main>
     </div>

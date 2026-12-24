@@ -1,8 +1,21 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { beforeEach, vi } from "vitest";
 import { AuthGate } from "@/components/AuthGate";
+import { getBoard } from "@/lib/boardApi";
+import { initialData } from "@/lib/kanban";
+
+vi.mock("@/lib/boardApi", () => ({
+  getBoard: vi.fn(),
+  createCard: vi.fn(),
+  deleteCard: vi.fn(),
+  editCard: vi.fn(),
+  moveCard: vi.fn(),
+  renameColumn: vi.fn(),
+}));
 
 describe("AuthGate", () => {
+  beforeEach(() => vi.mocked(getBoard).mockResolvedValue(structuredClone(initialData)));
   it("shows the sign-in form and keeps the board hidden initially", () => {
     render(<AuthGate />);
 
@@ -42,7 +55,7 @@ describe("AuthGate", () => {
     await user.type(screen.getByLabelText("Password"), "password");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(screen.getAllByTestId(/column-/i)).toHaveLength(5);
+    await waitFor(() => expect(screen.getAllByTestId(/column-/i)).toHaveLength(5));
 
     await user.click(screen.getByRole("button", { name: "Sign out" }));
 

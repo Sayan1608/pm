@@ -1,3 +1,4 @@
+import { useState, type FormEvent } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
@@ -5,16 +6,27 @@ import type { Card } from "@/lib/kanban";
 
 type KanbanCardProps = {
   card: Card;
-  onDelete: (cardId: string) => void;
+  disabled?: boolean;
+  onEdit: (cardId: string, title: string, details: string) => Promise<boolean>;
+  onDelete: (cardId: string) => Promise<boolean>;
 };
 
-export const KanbanCard = ({ card, onDelete }: KanbanCardProps) => {
+export const KanbanCard = ({ card, disabled = false, onEdit, onDelete }: KanbanCardProps) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [title, setTitle] = useState(card.title);
+  const [details, setDetails] = useState(card.details);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: card.id });
 
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
+  };
+
+  const stopDrag = (event: React.PointerEvent) => event.stopPropagation();
+  const saveEdit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (await onEdit(card.id, title.trim(), details.trim())) setIsEditing(false);
   };
 
   return (
@@ -31,22 +43,46 @@ export const KanbanCard = ({ card, onDelete }: KanbanCardProps) => {
       data-testid={`card-${card.id}`}
     >
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <h4 className="font-display text-base font-semibold text-[var(--navy-dark)]">
-            {card.title}
-          </h4>
-          <p className="mt-2 text-sm leading-6 text-[var(--gray-text)]">
-            {card.details}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => onDelete(card.id)}
-          className="rounded-full border border-transparent px-2 py-1 text-xs font-semibold text-[var(--gray-text)] transition hover:border-[var(--stroke)] hover:text-[var(--navy-dark)]"
-          aria-label={`Delete ${card.title}`}
-        >
-          Remove
-        </button>
+        {isEditing ? (
+          <form onSubmit={saveEdit} className="w-full space-y-2" onPointerDown={stopDrag}>
+            <input
+              aria-label="Card title"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              className="w-full rounded-lg border border-[var(--stroke)] px-2 py-1 text-sm"
+              required
+            />
+            <textarea
+              aria-label="Card details"
+              value={details}
+              onChange={(event) => setDetails(event.target.value)}
+              rows={3}
+              className="w-full rounded-lg border border-[var(--stroke)] px-2 py-1 text-sm"
+            />
+            <div className="flex gap-2">
+              <button type="submit" disabled={disabled} className="text-xs font-semibold text-[var(--primary-blue)]">Save</button>
+              <button type="button" disabled={disabled} onClick={() => { setTitle(card.title); setDetails(card.details); setIsEditing(false); }} className="text-xs text-[var(--gray-text)]">Cancel</button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <div>
+              <h4 className="font-display text-base font-semibold text-[var(--navy-dark)]">{card.title}</h4>
+              <p className="mt-2 text-sm leading-6 text-[var(--gray-text)]">{card.details}</p>
+              <button type="button" disabled={disabled} onPointerDown={stopDrag} onClick={() => setIsEditing(true)} className="mt-3 text-xs font-semibold text-[var(--primary-blue)]">Edit</button>
+            </div>
+            <button
+              type="button"
+              disabled={disabled}
+              onPointerDown={stopDrag}
+              onClick={() => void onDelete(card.id)}
+              className="rounded-full border border-transparent px-2 py-1 text-xs font-semibold text-[var(--gray-text)] transition hover:border-[var(--stroke)] hover:text-[var(--navy-dark)] disabled:opacity-50"
+              aria-label={`Delete ${card.title}`}
+            >
+              Remove
+            </button>
+          </>
+        )}
       </div>
     </article>
   );

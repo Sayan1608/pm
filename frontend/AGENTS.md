@@ -2,9 +2,9 @@
 
 ## Current application
 
-This directory contains a Next.js App Router frontend for the Kanban Studio demo. The home route shows a client-side demo sign-in before rendering the board. The fixed `user` / `password` credentials are in the browser bundle and are not secure authentication. Board state starts from in-memory sample data and resets on reload. There is no backend board integration, persistence, card editing, or AI chat yet.
+This directory contains a Next.js App Router frontend for the Kanban Studio demo. The home route shows a client-side demo sign-in before loading the board for `user` from the FastAPI backend. The fixed `user` / `password` credentials are in the browser bundle and are not secure authentication. Board changes are saved through the API and persist in SQLite. Cards can be edited; AI chat is planned for a later step.
 
-The board currently has five sample columns. Users can rename column titles, add cards, remove cards, and drag cards within or between columns. The UI uses the project's yellow, blue, purple, navy, and gray palette, with Tailwind CSS utilities and CSS variables in `src/app/globals.css`.
+The board currently has five seeded columns. Users can rename column titles, add, edit, and remove cards, and drag cards within or between columns. The UI uses the project's yellow, blue, purple, navy, and gray palette, with Tailwind CSS utilities and CSS variables in `src/app/globals.css`.
 
 ## Structure
 
@@ -13,12 +13,13 @@ The board currently has five sample columns. Users can rename column titles, add
 - `src/app/globals.css`: global styles, theme variables, and Tailwind setup.
 - `src/components/AuthGate.tsx`: client-side signed-out/signed-in view state.
 - `src/components/SignIn.tsx`: demo credential form and invalid-credential message.
-- `src/components/KanbanBoard.tsx`: client-side board state, drag-and-drop handling, and column/card callbacks.
+- `src/components/KanbanBoard.tsx`: board loading, API-backed mutations, drag-and-drop handling, and visible loading/error states.
 - `src/components/KanbanColumn.tsx`: editable column title, card list, drop target, and add-card form.
-- `src/components/KanbanCard.tsx`: sortable card and remove action.
+- `src/components/KanbanCard.tsx`: sortable card, inline edit form, and remove action.
 - `src/components/KanbanCardPreview.tsx`: drag overlay preview.
 - `src/components/NewCardForm.tsx`: add-card form.
-- `src/lib/kanban.ts`: board/card/column types, sample board data, card movement, and ID generation.
+- `src/lib/kanban.ts`: board/card/column types, sample board data, and card movement helpers.
+- `src/lib/boardApi.ts`: same-origin API calls for loading and mutating the user's board.
 - `src/lib/*.test.ts` and `src/components/*.test.tsx`: Vitest unit and component tests.
 - `tests/kanban.spec.ts`: Playwright browser tests.
 - `public/`: static image assets.
@@ -37,7 +38,7 @@ npm run test:e2e
 npm run build
 ```
 
-Playwright is configured to start the Next.js development server on `127.0.0.1:3000` if it is not already running. Set `PLAYWRIGHT_BASE_URL` to test an already-running deployment instead. The browser project currently targets Chromium.
+Playwright tests require the Docker app to be running on port 8000. Set `PLAYWRIGHT_BASE_URL` when it is running on another host or port. The browser project currently targets Chromium.
 
 ## Guidance for frontend changes
 
