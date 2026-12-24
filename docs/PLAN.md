@@ -13,7 +13,8 @@ Keep the implementation focused on these requirements. Use the versions and idio
 - Part 1 is complete and approved.
 - Part 2 is complete and approved. The user manually confirmed all routes and success criteria. The Docker hello-world app and Windows start/stop scripts were verified. A real Chromium browser check confirmed the page calls `/api/hello` and displays the response. Linux shell syntax and Compose command construction were checked in a Linux container; Docker-backed execution on macOS/Linux was not available in the current environment.
 - Part 3 is complete, including dependency remediation and verification.
-- Part 4 is next and has not started.
+- Part 4 is complete.
+- Part 5 is next and has not started.
 
 ## Part 1: Planning and frontend documentation
 
@@ -57,13 +58,15 @@ Keep the implementation focused on these requirements. Use the versions and idio
 
 ## Part 4: Fake sign-in and sign-out
 
-- [ ] Add a sign-in screen that accepts only `user` / `password`.
-- [ ] Hide the board until sign-in succeeds.
-- [ ] Add a sign-out action that returns to the sign-in screen.
-- [ ] Keep this explicitly an MVP-only client experience; do not present it as secure authentication.
-- [ ] Add unit and browser coverage for signed-out, invalid, valid, and signed-out-again states.
+- [x] Add a sign-in screen that accepts only `user` / `password`.
+- [x] Hide the board until sign-in succeeds.
+- [x] Add a sign-out action that returns to the sign-in screen.
+- [x] Keep this explicitly an MVP-only client experience; do not present it as secure authentication.
+- [x] Add unit and browser coverage for signed-out, invalid, valid, and signed-out-again states.
 
-**Tests:** Unit-test credential handling and visible states. Browser-test direct first visit, invalid credentials, valid sign-in, board visibility, and sign-out.
+**Tests:** Lint and all 9 unit tests passed. The static build passed. Playwright ran all 5 browser tests against the Docker-served export: signed-out visit, both invalid credential cases, valid sign-in, sign-out, board display, static assets, existing card interactions, and API routes.
+
+**Verification record:** Fresh page loads showed the sign-in form with no board columns. Incorrect username and incorrect password each kept the board hidden and showed the error. `user` / `password` revealed all five columns; sign-out hid them and returned to the form. The UI identifies the credentials as demo credentials. The Docker container was stopped after testing.
 
 **Success criteria:** A fresh visit displays the sign-in screen; only the fixed credentials reveal the board; sign-out hides it again.
 

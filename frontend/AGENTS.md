@@ -2,15 +2,17 @@
 
 ## Current application
 
-This directory contains a Next.js App Router frontend for the Kanban Studio demo. The home route currently renders the board directly. It is a frontend-only demo: board state starts from in-memory sample data and resets on reload. There is no sign-in, backend API integration, persistence, card editing, or AI chat yet.
+This directory contains a Next.js App Router frontend for the Kanban Studio demo. The home route shows a client-side demo sign-in before rendering the board. The fixed `user` / `password` credentials are in the browser bundle and are not secure authentication. Board state starts from in-memory sample data and resets on reload. There is no backend board integration, persistence, card editing, or AI chat yet.
 
 The board currently has five sample columns. Users can rename column titles, add cards, remove cards, and drag cards within or between columns. The UI uses the project's yellow, blue, purple, navy, and gray palette, with Tailwind CSS utilities and CSS variables in `src/app/globals.css`.
 
 ## Structure
 
-- `src/app/page.tsx`: home route; renders `KanbanBoard`.
+- `src/app/page.tsx`: home route; renders the `AuthGate` sign-in gate.
 - `src/app/layout.tsx`: root document, metadata, font setup, and global stylesheet import.
 - `src/app/globals.css`: global styles, theme variables, and Tailwind setup.
+- `src/components/AuthGate.tsx`: client-side signed-out/signed-in view state.
+- `src/components/SignIn.tsx`: demo credential form and invalid-credential message.
 - `src/components/KanbanBoard.tsx`: client-side board state, drag-and-drop handling, and column/card callbacks.
 - `src/components/KanbanColumn.tsx`: editable column title, card list, drop target, and add-card form.
 - `src/components/KanbanCard.tsx`: sortable card and remove action.
