@@ -154,6 +154,19 @@ Keep the implementation focused on these requirements. Use the versions and idio
 
 **Success criteria:** The sidebar supports a complete chat exchange; AI board changes appear in the board and remain persisted after refresh.
 
+## Part 11: Free public showcase deployment
+
+- [ ] Deploy the existing full-stack Docker application as one Render Free web service.
+- [ ] Configure backend environment variables without exposing secrets to the browser.
+- [ ] Use OpenRouter's zero-cost `openai/gpt-oss-120b:free` model variant for the showcase.
+- [ ] Verify the public site, API health, sign-in, board operations, and AI chat in a browser.
+
+**Hosting limits:** Render Free services spin down after inactivity, so the first request can take about a minute. Their filesystem is ephemeral and there is no persistent disk on the free tier; SQLite board edits are reset when Render restarts or spins down. The app seeds the demo board at startup, so the showcase returns to its sample board after a reset. OpenRouter's free model variant is rate limited and can be unavailable; AI availability is not guaranteed. This deployment has no hosting charge but is not suitable for durable user data or dependable production service.
+
+**Tests:** Deploy to Render; check the health endpoint and public page; run the listed browser flows against the public deployment, including an AI call when the free model is available. Confirm the configured OpenRouter model is the `:free` variant and verify no key is present in frontend output or browser requests.
+
+**Success criteria:** The showcase is reachable on a public Render URL, the UI and API work together, AI requests use the free model variant, and hosting stays within free tiers. Document any provider account or connection steps that prevent completion.
+
 ## Approval gates
 
 1. User approval of this implementation plan is required before Part 2.
