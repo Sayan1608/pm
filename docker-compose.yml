@@ -3,6 +3,13 @@ services:
     build: .
     ports:
       - "8000:8000"
+    environment:
+      DATABASE_PATH: /data/kanban.sqlite3
+    volumes:
+      - pm_data:/data
     env_file:
       - path: .env
         required: false
+
+volumes:
+  pm_data:

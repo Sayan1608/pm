@@ -14,7 +14,7 @@ Keep the implementation focused on these requirements. Use the versions and idio
 - Part 2 is complete and approved. The user manually confirmed all routes and success criteria. The Docker hello-world app and Windows start/stop scripts were verified. A real Chromium browser check confirmed the page calls `/api/hello` and displays the response. Linux shell syntax and Compose command construction were checked in a Linux container; Docker-backed execution on macOS/Linux was not available in the current environment.
 - Part 3 is complete, including dependency remediation and verification.
 - Part 4 is complete.
-- Part 5 is next and has not started.
+- Parts 5 and 6 are complete. The user approved the Part 5 schema; Part 6 backend tests and Docker persistence checks passed.
 
 ## Part 1: Planning and frontend documentation
 
@@ -72,26 +72,28 @@ Keep the implementation focused on these requirements. Use the versions and idio
 
 ## Part 5: Database model proposal and approval
 
-- [ ] Propose a small SQLite schema for users, one board per user, columns, and cards.
-- [ ] Represent relationships and ordering explicitly so cards can move between columns and columns retain a fixed order.
-- [ ] Save the schema proposal as JSON under `docs/`.
-- [ ] Document the SQLite file location, table purpose, and initialization approach in a concise docs page.
-- [ ] Present the schema for user sign-off before implementing persistence in Part 6.
+- [x] Propose a small SQLite schema for users, one board per user, columns, and cards.
+- [x] Represent relationships and ordering explicitly so cards can move between columns and columns retain a fixed order.
+- [x] Save the schema proposal as JSON under `docs/`.
+- [x] Document the SQLite file location, table purpose, and initialization approach in a concise docs page.
+- [x] Present the schema for user sign-off before implementing persistence in Part 6.
 
-**Tests:** Validate that the JSON parses and document that the proposed keys and relationships correspond to the product requirements. No database migration is implemented in this part.
+**Tests:** The JSON parsed successfully, and a consistency check confirmed that every foreign-key and unique-constraint column reference exists. The proposal was reviewed against the one-board-per-user, fixed ordered columns, and movable-card requirements. The user approved the schema before implementation in Part 6.
 
-**Success criteria:** A reviewable JSON schema proposal and short database document exist, and the user approves the model before Part 6.
+**Review files:** [docs/DB_SCHEMA.json](DB_SCHEMA.json) and [docs/DATABASE.md](DATABASE.md). The approved model uses `users`, `boards`, `board_columns`, and `cards`; defines ownership, fixed column order, card order, and same-board moves; and stores `/data/kanban.sqlite3` on a persistent Compose volume. The implementation is recorded in Part 6.
+
+**Success criteria:** A reviewable JSON schema proposal and short database document exist, and the user approved the model before Part 6.
 
 ## Part 6: Backend board API and SQLite initialization
 
-- [ ] Initialize the SQLite database and required tables when the app starts, without overwriting existing data.
-- [ ] Add API routes to read and update the signed-in user's board.
-- [ ] Support the board operations required by the UI: rename a column, create/edit/delete a card, and move a card.
-- [ ] Validate request data and return clear success or error responses.
-- [ ] Use the MVP user identity consistently while keeping user ownership in the schema/API design.
-- [ ] Add backend unit tests for initialization, empty/default board behavior, each board operation, and invalid or missing records.
+- [x] Initialize the SQLite database and required tables when the app starts, without overwriting existing data.
+- [x] Add API routes to read and update the signed-in user's board.
+- [x] Support the board operations required by the UI: rename a column, create/edit/delete a card, and move a card.
+- [x] Validate request data and return clear success or error responses.
+- [x] Use the MVP user identity consistently while keeping user ownership in the schema/API design.
+- [x] Add backend unit tests for initialization, empty/default board behavior, each board operation, and invalid or missing records.
 
-**Tests:** Run backend unit tests against a temporary SQLite database. Verify first-run creation, repeated initialization, isolation of board data by user identity, and each supported mutation through the API.
+**Tests:** `uv run pytest -q` passed all 6 tests against temporary SQLite databases. Coverage verifies first-run creation and seed data, repeat startup preserving changes, column rename, card create/edit/delete, same-column and cross-column moves, unknown users and missing records, invalid titles/positions, foreign keys, and user board isolation. The Docker image built successfully. A container using an isolated named volume returned `/api/health`, `/api/hello`, the seeded board, and the static frontend; a column rename remained after restarting the container, and `/data/kanban.sqlite3` existed on the mounted volume. The default host port 8000 was occupied, so the smoke check used host port 18006.
 
 **Success criteria:** A fresh database is created automatically; API reads and mutations persist correctly; tests confirm a user cannot read or change another user's board.
 

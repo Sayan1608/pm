@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "status": "proposal; requires user sign-off before implementation",
+  "database": {
+    "engine": "SQLite",
+    "container_path": "/data/kanban.sqlite3",
+    "persistent_mount": "pm_data:/data",
+    "foreign_keys": "enabled for every connection"
+  },
+  "tables": [
+    {
+      "name": "users",
+      "purpose": "User identity for board ownership; the MVP stores no password because sign-in is a client-side demo.",
+      "columns": [
+        { "name": "id", "type": "INTEGER", "primary_key": true },
+        { "name": "username", "type": "TEXT", "not_null": true, "unique": true }
+      ]
+    },
+    {
+      "name": "boards",
+      "purpose": "One board for each user.",
+      "columns": [
+        { "name": "id", "type": "INTEGER", "primary_key": true },
+        { "name": "user_id", "type": "INTEGER", "not_null": true, "unique": true }
+      ],
+      "foreign_keys": [
+        {
+          "columns": ["user_id"],
+          "references": { "table": "users", "columns": ["id"] },
+          "on_delete": "CASCADE"
+        }
+      ]
+    },
+    {
+      "name": "board_columns",
+      "purpose": "The board's fixed stages and their display order.",
+      "columns": [
+        { "name": "id", "type": "TEXT", "primary_key": true },
+        { "name": "board_id", "type": "INTEGER", "not_null": true },
+        { "name": "title", "type": "TEXT", "not_null": true },
+        { "name": "position", "type": "INTEGER", "not_null": true, "check": "position >= 0" }
+      ],
+      "constraints": [
+        { "type": "UNIQUE", "columns": ["board_id", "position"] }
+      ],
+      "foreign_keys": [
+        {
+          "columns": ["board_id"],
+          "references": { "table": "boards", "columns": ["id"] },
+          "on_delete": "CASCADE"
+        }
+      ]
+    },
+    {
+      "name": "cards",
+      "purpose": "Cards belonging to a column, including their order within that column.",
+      "columns": [
+        { "name": "id", "type": "TEXT", "primary_key": true },
+        { "name": "column_id", "type": "TEXT", "not_null": true },
+        { "name": "title", "type": "TEXT", "not_null": true },
+        { "name": "details", "type": "TEXT", "not_null": true, "default": "" },
+        { "name": "position", "type": "INTEGER", "not_null": true, "check": "position >= 0" }
+      ],
+      "constraints": [
+        { "type": "UNIQUE", "columns": ["column_id", "position"] }
+      ],
+      "foreign_keys": [
+        {
+          "columns": ["column_id"],
+          "references": { "table": "board_columns", "columns": ["id"] },
+          "on_delete": "CASCADE"
+        }
+      ]
+    }
+  ],
+  "mvp_identity": {
+    "username": "user",
+    "password_storage": "none; the current demo sign-in is client-side",
+    "board_api_identity": "resolve the fixed MVP username to its users row; later authentication can supply another user identity"
+  },
+  "initialization": {
+    "create_database_if_missing": true,
+    "create_tables_if_missing": true,
+    "ensure_mvp_user": { "username": "user" },
+    "seed_when_user_has_no_board": {
+      "board_count": 1,
+      "columns": 5,
+      "sample_cards": 8,
+      "source": "frontend/src/lib/kanban.ts initialData"
+    },
+    "preserve_existing_board_data": true
+  },
+  "ordering": {
+    "columns": "ascending position within board",
+    "cards": "ascending position within column",
+    "moving_card": "update column_id and position; validate source and destination belong to the same user's board"
+  }
+}
