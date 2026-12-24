@@ -95,6 +95,8 @@ Keep the implementation focused on these requirements. Use the versions and idio
 
 **Tests:** `uv run pytest -q` passed all 6 tests against temporary SQLite databases. Coverage verifies first-run creation and seed data, repeat startup preserving changes, column rename, card create/edit/delete, same-column and cross-column moves, unknown users and missing records, invalid titles/positions, foreign keys, and user board isolation. The Docker image built successfully. A container using an isolated named volume returned `/api/health`, `/api/hello`, the seeded board, and the static frontend; a column rename remained after restarting the container, and `/data/kanban.sqlite3` existed on the mounted volume. The default host port 8000 was occupied, so the smoke check used host port 18006.
 
+**Implementation decisions:** Board ownership is resolved through `/api/users/{username}/board`; MVP requests use `user`. The username path scopes data but is not authentication. The client-side demo sign-in does not protect API requests, and a future authentication layer must derive the username on the server. SQLite startup creates missing tables and seeds the sample board only when `user` has no board.
+
 **Success criteria:** A fresh database is created automatically; API reads and mutations persist correctly; tests confirm a user cannot read or change another user's board.
 
 ## Part 7: Connect the frontend to the backend
@@ -106,6 +108,8 @@ Keep the implementation focused on these requirements. Use the versions and idio
 - [x] Add frontend tests for API behavior and browser integration tests against the running app.
 
 **Tests:** Frontend lint passed; all 14 Vitest unit tests passed; all 6 Chromium tests passed against the Docker served app; the static production build passed; and all 6 backend tests passed. The browser suite verified sign-in, static assets and API health, board loading, rename, add, edit, drag between columns, reload persistence, delete persistence, and a visible message after a simulated 503 mutation failure. Docker tests used isolated SQLite storage and host port 18007 because port 8000 was occupied.
+
+**Implementation decisions:** The static frontend calls the API on the same origin at `/api/users/user/board`. It loads the board after demo sign-in and shows a loading state; a failed initial load offers Retry. Each successful mutation replaces the visible board with the complete board returned by the API. Mutations are not applied optimistically; on failure, the last successful board stays visible and the UI shows the API error. Column titles save on Enter or blur, and card editing uses an inline form. Playwright targets the Docker-served app at `http://127.0.0.1:8000` by default; `PLAYWRIGHT_BASE_URL` selects another running instance.
 
 **Success criteria:** Board changes persist across page refreshes, all required board interactions work through the API, and UI failures are visible to the user.
 
