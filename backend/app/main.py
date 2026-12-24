@@ -5,6 +5,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
+from app.ai_api import router as ai_router
 from app.board_api import router as board_router
 from app.database import initialize_database
 
@@ -31,6 +32,7 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
         return {"message": "Hello from FastAPI"}
 
     application.include_router(board_router)
+    application.include_router(ai_router)
 
     static_dir = Path(__file__).parent / "static"
     application.mount("/", StaticFiles(directory=static_dir, html=True), name="static")

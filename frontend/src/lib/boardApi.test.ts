@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createCard, deleteCard, editCard, getBoard, moveCard, renameColumn } from "@/lib/boardApi";
+import { chatWithBoard, createCard, deleteCard, editCard, getBoard, moveCard, renameColumn } from "@/lib/boardApi";
 import { initialData } from "@/lib/kanban";
 
 describe("board API client", () => {
@@ -38,5 +38,20 @@ describe("board API client", () => {
   it("uses backend error details when a request fails", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ detail: "Column not found" }, { status: 404 })));
     await expect(renameColumn("missing", "Unknown")).rejects.toThrow("Column not found");
+  });
+
+  it("sends a chat message and history to the board assistant endpoint", async () => {
+    const chatResult = { response: "Done.", board: initialData };
+    const fetchMock = vi.fn().mockResolvedValue(Response.json(chatResult));
+    vi.stubGlobal("fetch", fetchMock);
+    const history = [{ role: "user" as const, content: "Question" }];
+
+    await expect(chatWithBoard("Move a card", history)).resolves.toEqual(chatResult);
+    expect(fetchMock).toHaveBeenCalledWith("/api/ai/users/user/board", {
+      method: "POST",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Move a card", history }),
+    });
   });
 });

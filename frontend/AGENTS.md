@@ -2,7 +2,7 @@
 
 ## Current application
 
-This directory contains a Next.js App Router frontend for the Kanban Studio demo. The home route shows a client-side demo sign-in before loading the board for `user` from the FastAPI backend. The fixed `user` / `password` credentials are in the browser bundle and are not secure authentication. Board changes are saved through the API and persist in SQLite. Cards can be edited; AI chat is planned for a later step.
+This directory contains a Next.js App Router frontend for the Kanban Studio demo. The home route shows a client-side demo sign-in before loading the board for `user` from the FastAPI backend. The fixed `user` / `password` credentials are in the browser bundle and are not secure authentication. Board changes are saved through the API and persist in SQLite. The signed-in board includes an AI assistant sidebar that sends board questions and card change requests to FastAPI.
 
 The board currently has five seeded columns. Users can rename column titles, add, edit, and remove cards, and drag cards within or between columns. The UI uses the project's yellow, blue, purple, navy, and gray palette, with Tailwind CSS utilities and CSS variables in `src/app/globals.css`.
 
@@ -14,12 +14,13 @@ The board currently has five seeded columns. Users can rename column titles, add
 - `src/components/AuthGate.tsx`: client-side signed-out/signed-in view state.
 - `src/components/SignIn.tsx`: demo credential form and invalid-credential message.
 - `src/components/KanbanBoard.tsx`: board loading, API-backed mutations, drag-and-drop handling, and visible loading/error states.
+- `src/components/BoardAssistant.tsx`: AI conversation, request/loading/error states, and applying returned board state.
 - `src/components/KanbanColumn.tsx`: editable column title, card list, drop target, and add-card form.
 - `src/components/KanbanCard.tsx`: sortable card, inline edit form, and remove action.
 - `src/components/KanbanCardPreview.tsx`: drag overlay preview.
 - `src/components/NewCardForm.tsx`: add-card form.
 - `src/lib/kanban.ts`: board/card/column types, sample board data, and card movement helpers.
-- `src/lib/boardApi.ts`: same-origin API calls for loading and mutating the user's board.
+- `src/lib/boardApi.ts`: same-origin API calls for loading and mutating the user's board, including AI chat.
 - `src/lib/*.test.ts` and `src/components/*.test.tsx`: Vitest unit and component tests.
 - `tests/kanban.spec.ts`: Playwright browser tests.
 - `public/`: static image assets.

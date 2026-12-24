@@ -154,3 +154,46 @@ test("shows a visible error when a board API mutation fails", async ({ page }) =
   await expect(page.locator('p[role="alert"]')).toContainText("Service unavailable");
   await expect(page.locator('[data-testid^="column-"]')).toHaveCount(5);
 });
+
+test("chat displays the assistant response and applies its board change without reload", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page);
+  const loadedBoardResponse = await page.request.get("/api/users/user/board");
+  const updatedBoard = structuredClone(await loadedBoardResponse.json());
+  updatedBoard.cards["card-1"].title = "AI updated roadmap card";
+  let submittedBody: { message: string; history: unknown[] } | undefined;
+
+  await page.route("**/api/ai/users/user/board", async (route) => {
+    submittedBody = route.request().postDataJSON();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ response: "I updated the roadmap card.", board: updatedBoard }),
+    });
+  });
+
+  await page.getByLabel("Message the board assistant").fill("Rename the roadmap card.");
+  await page.getByRole("button", { name: "Send" }).click();
+
+  await expect(page.getByText("I updated the roadmap card.")).toBeVisible();
+  await expect(page.getByTestId("card-card-1").getByText("AI updated roadmap card")).toBeVisible();
+  expect(submittedBody).toEqual({ message: "Rename the roadmap card.", history: [] });
+});
+
+test("chat shows a provider error and keeps the board visible", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page);
+  await page.route("**/api/ai/users/user/board", (route) =>
+    route.fulfill({
+      status: 502,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "OpenRouter returned HTTP 503" }),
+    })
+  );
+
+  await page.getByLabel("Message the board assistant").fill("Summarize the board.");
+  await page.getByRole("button", { name: "Send" }).click();
+
+  await expect(page.locator("aside").getByRole("alert")).toContainText("OpenRouter returned HTTP 503");
+  await expect(page.locator('[data-testid^="column-"]')).toHaveCount(5);
+});

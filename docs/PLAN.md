@@ -115,36 +115,42 @@ Keep the implementation focused on these requirements. Use the versions and idio
 
 ## Part 8: OpenRouter connectivity
 
-- [ ] Add a backend OpenRouter client using the configured API key and `openai/gpt-oss-120b` model.
-- [ ] Keep the API key on the backend and out of static assets, browser requests, and logs.
-- [ ] Add a small connectivity endpoint or focused backend operation for an AI request.
-- [ ] Add deterministic unit tests with the network call mocked and a manual live connectivity check using the configured key.
+- [x] Add a backend OpenRouter client using the configured API key and `openai/gpt-oss-120b` model.
+- [x] Keep the API key on the backend and out of static assets, browser requests, and logs.
+- [x] Add a small connectivity endpoint or focused backend operation for an AI request.
+- [x] Add deterministic unit tests with the network call mocked and a manual live connectivity check using the configured key.
 
-**Tests:** Unit-test request construction, successful response parsing, and provider/API failures with mocks. Manually request `2+2` through the backend and confirm the returned answer is `4`.
+**Tests:** `uv run pytest -q` passed all 13 backend tests in Docker, including mocked request construction, response parsing, missing-key behavior, provider errors, and endpoint validation. A live backend request to OpenRouter using the root `.env` key returned `4` for `2+2`.
+
+**Implementation:** `backend/app/openrouter.py` sends a non-streaming chat completion to OpenRouter. `POST /api/ai/connectivity` accepts a message and returns the provider answer; missing configuration returns 503 and provider failures return 502. The key is read from the backend environment and is not written to logs or returned to the browser.
 
 **Success criteria:** A configured local instance can complete the `2+2` check through OpenRouter, and automated tests do not require a live key or network access.
 
 ## Part 9: Structured AI board operation
 
-- [ ] Extend the AI request to include the current board JSON, the user's message, and relevant conversation history.
-- [ ] Define and enforce a structured output containing a user-facing response and an optional set of board changes.
-- [ ] Limit supported changes to creating, editing, and moving cards; validate all referenced columns/cards and fields before applying changes.
-- [ ] Apply accepted changes through the same board persistence rules as normal API operations.
-- [ ] Add backend tests for response-only answers, valid single and multiple changes, malformed output, and invalid references.
+- [x] Extend the AI request to include the current board JSON, the user's message, and relevant conversation history.
+- [x] Define and enforce a structured output containing a user-facing response and an optional set of board changes.
+- [x] Limit supported changes to creating, editing, and moving cards; validate all referenced columns/cards and fields before applying changes.
+- [x] Apply accepted changes through the same board persistence rules as normal API operations.
+- [x] Add backend tests for response-only answers, valid single and multiple changes, malformed output, and invalid references.
 
-**Tests:** Mock provider responses and verify prompt inputs, structured parsing, validation, persisted mutations, and failure handling. Include cases where the AI makes no board change.
+**Tests:** `uv run pytest -q` passed all 20 backend tests in Docker. New tests cover board and history prompt inputs, strict OpenRouter schema request construction, response-only output, multiple create/edit/move operations, persistence, malformed output, invalid references, and unchanged data after a rejected multi-change response. A live request through `POST /api/ai/users/user/board` returned a board summary and confirmed the seeded 8 cards stayed unchanged.
+
+**Implementation:** `POST /api/ai/users/{username}/board` accepts a message and optional `user` / `assistant` history. It sends the current board and conversation to OpenRouter using strict JSON Schema output. Supported actions are `create_card`, `edit_card`, and `move_card`. A move without a requested position appends the card to its destination column. The backend validates the entire proposed batch against a board snapshot before applying it in one SQLite transaction; invalid output returns a clear error without partial changes. The response includes both the assistant text and the resulting board.
 
 **Success criteria:** Each request receives the board and conversation context; valid structured changes persist; invalid output leaves the board unchanged and returns a clear error.
 
 ## Part 10: AI chat sidebar
 
-- [ ] Add a sidebar chat widget to the signed-in board view.
-- [ ] Send user messages and conversation history to the backend AI endpoint.
-- [ ] Display assistant responses and clear request/loading/error states.
-- [ ] Refresh or update the visible board when the backend reports applied changes.
-- [ ] Add component and browser tests for chat, errors, and AI-driven board changes.
+- [x] Add a sidebar chat widget to the signed-in board view.
+- [x] Send user messages and conversation history to the backend AI endpoint.
+- [x] Display assistant responses and clear request/loading/error states.
+- [x] Refresh or update the visible board when the backend reports applied changes.
+- [x] Add component and browser tests for chat, errors, and AI-driven board changes.
 
-**Tests:** Run frontend and backend suites. Browser-test asking a question, showing the response, provider error feedback, and an AI response that changes the board and is reflected without a manual reload.
+**Tests:** Frontend lint and static production build passed. All 18 frontend unit tests, all 8 Chromium browser tests against a fresh isolated Docker database, and all 20 backend tests passed. Browser tests cover a chat exchange, provider error feedback, and an AI response that updates the visible board without a reload. Backend tests verify that returned AI mutations persist and invalid output leaves the board unchanged.
+
+**Implementation:** `BoardAssistant` appears alongside the board on wide screens and below it on narrower screens. It retains the conversation in the browser, sends the message and prior exchanges to the backend, and replaces the visible board with the returned board after a successful request.
 
 **Success criteria:** The sidebar supports a complete chat exchange; AI board changes appear in the board and remain persisted after refresh.
 
@@ -155,6 +161,6 @@ Keep the implementation focused on these requirements. Use the versions and idio
 
 ## Completion
 
-- [ ] Parts 2–10 meet their success criteria and the user-approved scope.
-- [ ] The documented checks pass, including an end-to-end run using Docker.
-- [ ] Setup and operation instructions are concise and match the scripts and runtime configuration.
+- [x] Parts 2–10 meet their success criteria and the user-approved scope.
+- [x] The documented checks pass, including an end-to-end run using Docker.
+- [x] Setup and operation instructions are concise and match the scripts and runtime configuration.

@@ -7,6 +7,7 @@ import { initialData, type BoardData } from "@/lib/kanban";
 
 vi.mock("@/lib/boardApi", () => ({
   createCard: vi.fn(),
+  chatWithBoard: vi.fn(),
   deleteCard: vi.fn(),
   editCard: vi.fn(),
   getBoard: vi.fn(),
