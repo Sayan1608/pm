@@ -156,18 +156,20 @@ Keep the implementation focused on these requirements. Use the versions and idio
 
 ## Part 11: Free public showcase deployment
 
-- [ ] Deploy the existing full-stack Docker application as one Render Free web service.
-- [ ] Configure backend environment variables without exposing secrets to the browser.
-- [ ] Use a currently available zero-cost OpenRouter model with structured output support for the showcase.
-- [ ] Verify the public site, API health, sign-in, board operations, and AI chat in a browser.
+- [x] Deploy the existing full-stack Docker application as one Render Free web service.
+- [x] Configure backend environment variables without exposing secrets to the browser.
+- [x] Use a currently available zero-cost OpenRouter model with structured output support for the showcase.
+- [x] Verify the public site, API health, sign-in, board operations, and AI chat in a browser.
 
 **Hosting limits:** Render Free services spin down after inactivity, so the first request can take about a minute. Their filesystem is ephemeral and there is no persistent disk on the free tier; SQLite board edits are reset when Render restarts or spins down. The app seeds the demo board at startup, so the showcase returns to its sample board after a reset. OpenRouter's free model variant is rate limited and can be unavailable; AI availability is not guaranteed. This deployment has no hosting charge but is not suitable for durable user data or dependable production service.
 
 **Model selection:** `openai/gpt-oss-120b:free` returned HTTP 404 during the live deployment check and is absent from OpenRouter's current model catalog. The Render environment now selects `z-ai/glm-5.3:free`, which the current catalog lists with structured output support. Free model availability may change.
 
+**Verification record:** Render service `pm-showcase-4ckb` is live at https://pm-showcase-4ckb.onrender.com. The latest deployment uses commit `93463aa`. Public checks returned HTTP 200 for `/`, `{"status":"ok"}` from `/api/health`, and a seeded board with 5 columns and 8 cards. All 8 Playwright browser tests passed against the public service, including sign-in, board reads and edits, persistence, and mocked chat success/error flows. Render has `OPENROUTER_API_KEY` and `OPENROUTER_MODEL`; the key name and OpenRouter host are absent from the served JavaScript. A live AI board request reached OpenRouter with the free model but returned HTTP 429, so the provider did not return an answer during verification. The demo board remained at its seeded 5 columns and 8 cards.
+
 **Tests:** Deploy to Render; check the health endpoint and public page; run the listed browser flows against the public deployment, including an AI call when the free model is available. Confirm the configured OpenRouter model is a `:free` variant and verify no key is present in frontend output or browser requests.
 
-**Success criteria:** The showcase is reachable on a public Render URL, the UI and API work together, AI requests use the free model variant, and hosting stays within free tiers. Document any provider account or connection steps that prevent completion.
+**Success criteria:** The showcase is reachable on a public Render URL, the UI and API work together, AI requests use the free model variant, and hosting stays within free tiers. The provider returned HTTP 429 during the live AI check; free model availability is not guaranteed as documented above.
 
 ## Approval gates
 
