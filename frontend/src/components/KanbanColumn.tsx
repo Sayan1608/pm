@@ -25,7 +25,8 @@ export const KanbanColumn = ({
   onEditCard,
   onDeleteCard,
 }: KanbanColumnProps) => {
-  const [title, setTitle] = useState(column.title);
+  const [draftTitle, setDraftTitle] = useState<string | null>(null);
+  const title = draftTitle ?? column.title;
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
 
   return (
@@ -48,18 +49,19 @@ export const KanbanColumn = ({
           <input
             value={title}
             disabled={disabled}
-            onChange={(event) => setTitle(event.target.value)}
-            onBlur={() => {
+            onChange={(event) => setDraftTitle(event.target.value)}
+            onBlur={async () => {
               const nextTitle = title.trim();
               if (nextTitle && nextTitle !== column.title) {
-                void onRename(column.id, nextTitle);
-              } else if (!nextTitle) {
-                setTitle(column.title);
+                await onRename(column.id, nextTitle);
               }
+              // Always fall back to the column prop, so a rejected rename does
+              // not leave the input showing a title the server never stored.
+              setDraftTitle(null);
             }}
             onKeyDown={(event) => {
               if (event.key === "Enter") event.currentTarget.blur();
-              if (event.key === "Escape") setTitle(column.title);
+              if (event.key === "Escape") setDraftTitle(null);
             }}
             className="mt-3 w-full bg-transparent font-display text-lg font-semibold text-[var(--navy-dark)] outline-none"
             aria-label="Column title"

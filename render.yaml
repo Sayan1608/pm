@@ -11,3 +11,6 @@ services:
         sync: false
       - key: OPENROUTER_MODEL
         value: z-ai/glm-5.3:free
+      # Required: without it the public AI endpoint is open to anyone.
+      - key: SHOWCASE_TOKEN
+        sync: false

@@ -1,11 +1,11 @@
+import sqlite3
 from collections.abc import Iterator
 from uuid import uuid4
 
-import sqlite3
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
-from app.database import connect_database
+from app.database import connect_database, write_transaction
 
 router = APIRouter(prefix="/api/users/{username}/board", tags=["board"])
 POSITION_OFFSET = 1_000_000_000
@@ -145,20 +145,20 @@ def create_card(
     connection: sqlite3.Connection = Depends(get_connection),
 ) -> dict:
     board_id = require_board_id(connection, username)
-    column = connection.execute(
-        "SELECT id FROM board_columns WHERE id = ? AND board_id = ?",
-        (payload.column_id, board_id),
-    ).fetchone()
-    if column is None:
-        raise HTTPException(status_code=404, detail="Column not found")
-
-    position = connection.execute(
-        "SELECT COALESCE(MAX(position) + 1, 0) AS next_position "
-        "FROM cards WHERE column_id = ?",
-        (payload.column_id,),
-    ).fetchone()["next_position"]
     card_id = f"card-{uuid4().hex}"
-    with connection:
+    with write_transaction(connection):
+        column = connection.execute(
+            "SELECT id FROM board_columns WHERE id = ? AND board_id = ?",
+            (payload.column_id, board_id),
+        ).fetchone()
+        if column is None:
+            raise HTTPException(status_code=404, detail="Column not found")
+
+        position = connection.execute(
+            "SELECT COALESCE(MAX(position) + 1, 0) AS next_position "
+            "FROM cards WHERE column_id = ?",
+            (payload.column_id,),
+        ).fetchone()["next_position"]
         connection.execute(
             "INSERT INTO cards (id, column_id, title, details, position) "
             "VALUES (?, ?, ?, ?, ?)",
@@ -213,37 +213,39 @@ def move_card(
     connection: sqlite3.Connection = Depends(get_connection),
 ) -> dict:
     board_id = require_board_id(connection, username)
-    card = connection.execute(
-        "SELECT cards.column_id FROM cards "
-        "JOIN board_columns ON board_columns.id = cards.column_id "
-        "WHERE cards.id = ? AND board_columns.board_id = ?",
-        (card_id, board_id),
-    ).fetchone()
-    destination = connection.execute(
-        "SELECT id FROM board_columns WHERE id = ? AND board_id = ?",
-        (payload.column_id, board_id),
-    ).fetchone()
-    if card is None:
-        raise HTTPException(status_code=404, detail="Card not found")
-    if destination is None:
-        raise HTTPException(status_code=404, detail="Column not found")
+    with write_transaction(connection):
+        card = connection.execute(
+            "SELECT cards.column_id FROM cards "
+            "JOIN board_columns ON board_columns.id = cards.column_id "
+            "WHERE cards.id = ? AND board_columns.board_id = ?",
+            (card_id, board_id),
+        ).fetchone()
+        destination = connection.execute(
+            "SELECT id FROM board_columns WHERE id = ? AND board_id = ?",
+            (payload.column_id, board_id),
+        ).fetchone()
+        if card is None:
+            raise HTTPException(status_code=404, detail="Card not found")
+        if destination is None:
+            raise HTTPException(status_code=404, detail="Column not found")
 
-    source_column_id = card["column_id"]
-    destination_column_id = payload.column_id
-    source_ids = [
-        row["id"]
-        for row in connection.execute(
-            "SELECT id FROM cards WHERE column_id = ? ORDER BY position",
-            (source_column_id,),
-        ).fetchall()
-    ]
-    source_ids.remove(card_id)
+        source_column_id = card["column_id"]
+        destination_column_id = payload.column_id
+        source_ids = [
+            row["id"]
+            for row in connection.execute(
+                "SELECT id FROM cards WHERE column_id = ? ORDER BY position",
+                (source_column_id,),
+            ).fetchall()
+        ]
+        source_ids.remove(card_id)
 
-    if source_column_id == destination_column_id:
-        if payload.position > len(source_ids):
-            raise HTTPException(status_code=422, detail="Position is outside the column")
-        source_ids.insert(payload.position, card_id)
-        with connection:
+        if source_column_id == destination_column_id:
+            if payload.position > len(source_ids):
+                raise HTTPException(
+                    status_code=422, detail="Position is outside the column"
+                )
+            source_ids.insert(payload.position, card_id)
             connection.execute(
                 "UPDATE cards SET position = position + ? WHERE column_id = ?",
                 (POSITION_OFFSET, source_column_id),
@@ -253,22 +255,22 @@ def move_card(
                     "UPDATE cards SET position = ? WHERE id = ?",
                     (position, moved_id),
                 )
-    else:
-        destination_ids = [
-            row["id"]
-            for row in connection.execute(
-                "SELECT id FROM cards WHERE column_id = ? ORDER BY position",
-                (destination_column_id,),
-            ).fetchall()
-        ]
-        if payload.position > len(destination_ids):
-            raise HTTPException(status_code=422, detail="Position is outside the column")
-        destination_ids.insert(payload.position, card_id)
+        else:
+            destination_ids = [
+                row["id"]
+                for row in connection.execute(
+                    "SELECT id FROM cards WHERE column_id = ? ORDER BY position",
+                    (destination_column_id,),
+                ).fetchall()
+            ]
+            if payload.position > len(destination_ids):
+                raise HTTPException(
+                    status_code=422, detail="Position is outside the column"
+                )
+            destination_ids.insert(payload.position, card_id)
 
-        with connection:
             connection.execute(
-                "UPDATE cards SET position = position + ? "
-                "WHERE column_id IN (?, ?)",
+                "UPDATE cards SET position = position + ? WHERE column_id IN (?, ?)",
                 (POSITION_OFFSET, source_column_id, destination_column_id),
             )
             for position, moved_id in enumerate(source_ids):

@@ -171,6 +171,31 @@ Keep the implementation focused on these requirements. Use the versions and idio
 
 **Success criteria:** The showcase is reachable on a public Render URL, the UI and API work together, AI requests use the free model variant, and hosting stays within free tiers. The provider returned HTTP 429 during the live AI check; free model availability is not guaranteed as documented above.
 
+## Part 12: Code review remediation
+
+- [x] Review the whole repository and record findings in `docs/code_review.md`.
+- [x] Fix the high and medium findings, plus the low findings worth doing.
+- [x] Add regression coverage for each correctness fix.
+- [x] Decide and document how the public showcase is protected.
+
+**Correctness fixes:** Inline card and column edit state is now derived from props, so a card the assistant changed no longer re-opens with a stale title and overwrite it on save, and a rejected rename no longer leaves the input showing a title the server never stored. Mutations that read before they write hold the write lock across both halves with `BEGIN IMMEDIATE`, and connections use WAL with a busy timeout.
+
+**Root cause found while testing:** `get_connection` is a generator dependency, and FastAPI may run a request's endpoint and that dependency's teardown on different threadpool workers. With sqlite3's default `check_same_thread=True` this raises `ProgrammingError` under concurrency; it passed before only because anyio reuses one worker under light load. Connections now open with `check_same_thread=False`, which is safe because each request has its own connection.
+
+**Showcase protection (H2):** The AI routes are gated by `SHOWCASE_TOKEN`. When it is set, requests must send a matching `X-Showcase-Token` or get 401; the frontend reads the token from a `?token=...` link and keeps it in session storage, so it is never in the bundle. `render.yaml` declares the variable with `sync: false` and it must be set on the Render service. Board routes stay open on purpose: that data is ephemeral seed data, while the OpenRouter key is the asset worth protecting.
+
+**Simplification:** Removed the Part 2 `/api/hello` placeholder, the unused `createId`, and `initialData` from the shipped bundle; the sample board now lives in `frontend/src/test/board.ts` as a fixture, leaving `backend/app/database.py` as the only seed definition.
+
+**Container:** The image now runs as the non-root `app` user (uid 1001). An existing `pm_data` volume was created root-owned, so upgrading an existing local install needs a one-time `docker run --rm -v pm_pm_data:/data busybox chown -R 1001:1001 /data` or the app starts with "attempt to write a readonly database".
+
+**Tests:** 23 backend pytest including two concurrency cases, ruff clean, eslint clean, 22 Vitest, and 9 Playwright run repeatedly. Both concurrency tests were checked against the pre-fix `board_api.py` taken from git and fail there with `UNIQUE constraint failed: cards.column_id, cards.position`, so both are real regression tests.
+
+The showcase token was verified end to end in a browser against a container with `SHOWCASE_TOKEN` set: visiting without a token shows "AI access requires a valid token" in the sidebar and sends an empty header, while `?token=...` attaches the header and the request reaches the provider. The built image also returns 401 for a missing and a wrong token.
+
+**Reachability note:** the `isSaving` guard in `saveBoard` cannot be reached from the UI, because every button and field is disabled while a save runs, and browsers suppress implicit Enter submission when the submit button is disabled. The one affordance that stays live during a save is dragging, so that path now reports "Another change is still saving" and a Playwright test holds a create request open and drags while it is in flight.
+
+**Not done:** L1 in the review (merging the two board-loading paths) is left as it was, because `react-hooks/set-state-in-effect` requires the split. Every other finding is addressed; `docs/code_review.md` carries the per-finding status.
+
 ## Approval gates
 
 1. User approval of this implementation plan is required before Part 2.

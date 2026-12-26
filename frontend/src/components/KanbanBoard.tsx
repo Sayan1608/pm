@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -41,13 +41,19 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
     })
   );
 
+  const loadFailed = (reason: unknown) =>
+    setError(reason instanceof Error ? reason.message : "Unable to load the board.");
+
+  // The mount path uses promise callbacks rather than calling loadBoard: the
+  // react-hooks/set-state-in-effect rule forbids a state-setting call in an
+  // effect body, so the two paths share handlers instead of a function.
   const loadBoard = async () => {
     setIsLoading(true);
     setError(null);
     try {
       setBoard(await getBoard());
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to load the board.");
+      loadFailed(reason);
     } finally {
       setIsLoading(false);
     }
@@ -60,15 +66,19 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
         if (active) setBoard(loadedBoard);
       })
       .catch((reason: unknown) => {
-        if (active) setError(reason instanceof Error ? reason.message : "Unable to load the board.");
+        if (active) loadFailed(reason);
       })
       .finally(() => {
         if (active) setIsLoading(false);
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   const saveBoard = async (request: () => Promise<BoardData>): Promise<boolean> => {
+    // Buttons and fields are disabled while a save runs, so this only guards
+    // against overlapping calls; the drag path reports its own message.
     if (isSaving) return false;
     setIsSaving(true);
     setError(null);
@@ -83,8 +93,6 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
     }
   };
 
-  const cardsById = useMemo(() => board?.cards ?? {}, [board?.cards]);
-
   const handleDragStart = (event: DragStartEvent) => {
     setActiveCardId(event.active.id as string);
   };
@@ -92,7 +100,13 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     setActiveCardId(null);
-    if (!board || !over || active.id === over.id || isSaving) return;
+    if (!board || !over || active.id === over.id) return;
+    // Every other affordance is disabled while a save runs, but a drag is not,
+    // so say why the card snapped back instead of dropping it silently.
+    if (isSaving) {
+      setError("Another change is still saving. Try the move again in a moment.");
+      return;
+    }
 
     const nextColumns = moveCard(board.columns, active.id as string, over.id as string);
     const destination = nextColumns.find((column) => column.cardIds.includes(active.id as string));
@@ -122,7 +136,7 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
   const handleEditCard = (cardId: string, title: string, details: string) =>
     saveBoard(() => editCard(cardId, title, details));
   const handleDeleteCard = (cardId: string) => saveBoard(() => deleteCard(cardId));
-  const activeCard = activeCardId ? cardsById[activeCardId] : null;
+  const activeCard = activeCardId ? board.cards[activeCardId] : null;
 
   return (
     <div className="relative overflow-hidden">
@@ -164,7 +178,7 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
                 <KanbanColumn
                   key={column.id}
                   column={column}
-                  cards={column.cardIds.map((cardId) => board.cards[cardId])}
+                  cards={column.cardIds.flatMap((cardId) => board.cards[cardId] ?? [])}
                   disabled={isSaving}
                   onRename={handleRenameColumn}
                   onAddCard={handleAddCard}

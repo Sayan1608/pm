@@ -19,8 +19,9 @@ The board currently has five seeded columns. Users can rename column titles, add
 - `src/components/KanbanCard.tsx`: sortable card, inline edit form, and remove action.
 - `src/components/KanbanCardPreview.tsx`: drag overlay preview.
 - `src/components/NewCardForm.tsx`: add-card form.
-- `src/lib/kanban.ts`: board/card/column types, sample board data, and card movement helpers.
+- `src/lib/kanban.ts`: board/card/column types and card movement helpers.
 - `src/lib/boardApi.ts`: same-origin API calls for loading and mutating the user's board, including AI chat.
+- `src/test/board.ts`: the sample board fixture used by tests. It mirrors the seed data in `backend/app/database.py`, which is the only board the app actually loads.
 - `src/lib/*.test.ts` and `src/components/*.test.tsx`: Vitest unit and component tests.
 - `tests/kanban.spec.ts`: Playwright browser tests.
 - `public/`: static image assets.
@@ -48,3 +49,10 @@ Playwright tests require the Docker app to be running on port 8000. Set `PLAYWRI
 - Preserve keyboard-accessible labels and the current color variables when extending interactions.
 - Add or update Vitest coverage for component and state behavior and Playwright coverage for user-visible flows.
 - Docker builds the static Next.js export and FastAPI serves it; avoid adding features that require a running Next.js server unless the project plan is updated and approved.
+
+## State and test notes
+
+- Inline edit state is derived from props: `KanbanCard` keeps a `draft` that is null when not editing, and `KanbanColumn` keeps `draftTitle` the same way. Do not seed editing state with `useState(card.title)`; the initializer runs once per mount, so a card changed by the assistant would re-open with a stale value and overwrite it on save.
+- `KanbanBoard` loads the board twice over: a promise chain on mount and `loadBoard` for Retry. They share handlers but are not merged, because `react-hooks/set-state-in-effect` rejects calling a state-setting function directly in an effect body.
+- Playwright drags must bring the card into view first and drop inside the visible part of the target column. Columns are taller than the viewport and `boundingBox()` does not scroll, so measuring without scrolling yields off-screen coordinates and the card lands somewhere arbitrary. Use the `dragCardToColumn` helper.
+- The browser suite runs against a shared board. It clears its own fixture cards before each test and creates whatever it needs, so runs stay repeatable.

@@ -2,8 +2,16 @@ import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { KanbanBoard } from "@/components/KanbanBoard";
-import { createCard, deleteCard, editCard, getBoard, renameColumn } from "@/lib/boardApi";
-import { initialData, type BoardData } from "@/lib/kanban";
+import {
+  chatWithBoard,
+  createCard,
+  deleteCard,
+  editCard,
+  getBoard,
+  renameColumn,
+} from "@/lib/boardApi";
+import type { BoardData } from "@/lib/kanban";
+import { sampleBoard } from "@/test/board";
 
 vi.mock("@/lib/boardApi", () => ({
   createCard: vi.fn(),
@@ -15,7 +23,7 @@ vi.mock("@/lib/boardApi", () => ({
   renameColumn: vi.fn(),
 }));
 
-const copyBoard = (): BoardData => structuredClone(initialData);
+const copyBoard = (): BoardData => structuredClone(sampleBoard);
 
 describe("KanbanBoard backend integration", () => {
   beforeEach(() => {
@@ -79,7 +87,7 @@ describe("KanbanBoard backend integration", () => {
     expect(await within(column).findByText("Edited card")).toBeInTheDocument();
     expect(editCard).toHaveBeenCalledWith("card-new", "Edited card", "Updated");
 
-    await user.click(within(column).getByRole("button", { name: "Delete Edited card" }));
+    await user.click(within(column).getByRole("button", { name: "Remove Edited card" }));
     await waitFor(() => expect(within(column).queryByText("Edited card")).not.toBeInTheDocument());
     expect(deleteCard).toHaveBeenCalledWith("card-new");
   });
@@ -109,5 +117,62 @@ describe("KanbanBoard backend integration", () => {
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findAllByTestId(/column-/i)).toHaveLength(5);
     expect(getBoard).toHaveBeenCalledTimes(2);
+  });
+
+  it("edits a card using the title the assistant last stored, not a stale one", async () => {
+    const user = userEvent.setup();
+    const aiBoard = copyBoard();
+    aiBoard.cards["card-1"].title = "AI renamed this card";
+    vi.mocked(chatWithBoard).mockResolvedValue({
+      response: "Renamed it.",
+      board: aiBoard,
+    });
+    vi.mocked(editCard).mockResolvedValue(aiBoard);
+    render(<KanbanBoard />);
+    await screen.findAllByTestId(/column-/i);
+
+    await user.type(
+      screen.getByLabelText("Message the board assistant"),
+      "Rename the roadmap card."
+    );
+    await user.click(screen.getByRole("button", { name: "Send" }));
+
+    const card = await screen.findByTestId("card-card-1");
+    expect(within(card).getByText("AI renamed this card")).toBeInTheDocument();
+
+    await user.click(within(card).getByRole("button", { name: "Edit" }));
+    expect(within(card).getByLabelText("Card title")).toHaveValue("AI renamed this card");
+
+    await user.click(within(card).getByRole("button", { name: "Save" }));
+    expect(editCard).toHaveBeenCalledWith(
+      "card-1",
+      "AI renamed this card",
+      aiBoard.cards["card-1"].details
+    );
+  });
+
+  it("restores the stored column title when a rename is rejected", async () => {
+    const user = userEvent.setup();
+    vi.mocked(renameColumn).mockRejectedValue(new Error("Service unavailable"));
+    render(<KanbanBoard />);
+    const input = (await screen.findAllByLabelText("Column title"))[0];
+
+    await user.clear(input);
+    await user.type(input, "Typed but rejected");
+    await user.tab();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Service unavailable");
+    expect(input).toHaveValue("Backlog");
+  });
+
+  it("renders a column whose card id has no matching card", async () => {
+    const broken = copyBoard();
+    broken.columns[0].cardIds.push("card-missing");
+    vi.mocked(getBoard).mockResolvedValue(broken);
+    render(<KanbanBoard />);
+
+    const column = (await screen.findAllByTestId(/column-/i))[0];
+    expect(within(column).getByText("Align roadmap themes")).toBeInTheDocument();
+    expect(screen.queryByTestId("card-card-missing")).not.toBeInTheDocument();
   });
 });

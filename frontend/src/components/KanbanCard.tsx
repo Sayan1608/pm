@@ -12,9 +12,9 @@ type KanbanCardProps = {
 };
 
 export const KanbanCard = ({ card, disabled = false, onEdit, onDelete }: KanbanCardProps) => {
-  const [isEditing, setIsEditing] = useState(false);
-  const [title, setTitle] = useState(card.title);
-  const [details, setDetails] = useState(card.details);
+  const [draft, setDraft] = useState<{ title: string; details: string } | null>(null);
+  const isEditing = draft !== null;
+  const { title, details } = draft ?? card;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: card.id });
 
@@ -26,7 +26,7 @@ export const KanbanCard = ({ card, disabled = false, onEdit, onDelete }: KanbanC
   const stopDrag = (event: React.PointerEvent) => event.stopPropagation();
   const saveEdit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (await onEdit(card.id, title.trim(), details.trim())) setIsEditing(false);
+    if (await onEdit(card.id, title.trim(), details.trim())) setDraft(null);
   };
 
   return (
@@ -48,20 +48,22 @@ export const KanbanCard = ({ card, disabled = false, onEdit, onDelete }: KanbanC
             <input
               aria-label="Card title"
               value={title}
-              onChange={(event) => setTitle(event.target.value)}
+              onChange={(event) =>
+                setDraft({ title: event.target.value, details })
+              }
               className="w-full rounded-lg border border-[var(--stroke)] px-2 py-1 text-sm"
               required
             />
             <textarea
               aria-label="Card details"
               value={details}
-              onChange={(event) => setDetails(event.target.value)}
+              onChange={(event) => setDraft({ title, details: event.target.value })}
               rows={3}
               className="w-full rounded-lg border border-[var(--stroke)] px-2 py-1 text-sm"
             />
             <div className="flex gap-2">
               <button type="submit" disabled={disabled} className="text-xs font-semibold text-[var(--primary-blue)]">Save</button>
-              <button type="button" disabled={disabled} onClick={() => { setTitle(card.title); setDetails(card.details); setIsEditing(false); }} className="text-xs text-[var(--gray-text)]">Cancel</button>
+              <button type="button" disabled={disabled} onClick={() => setDraft(null)} className="text-xs text-[var(--gray-text)]">Cancel</button>
             </div>
           </form>
         ) : (
@@ -69,7 +71,7 @@ export const KanbanCard = ({ card, disabled = false, onEdit, onDelete }: KanbanC
             <div>
               <h4 className="font-display text-base font-semibold text-[var(--navy-dark)]">{card.title}</h4>
               <p className="mt-2 text-sm leading-6 text-[var(--gray-text)]">{card.details}</p>
-              <button type="button" disabled={disabled} onPointerDown={stopDrag} onClick={() => setIsEditing(true)} className="mt-3 text-xs font-semibold text-[var(--primary-blue)]">Edit</button>
+              <button type="button" disabled={disabled} onPointerDown={stopDrag} onClick={() => setDraft({ title: card.title, details: card.details })} className="mt-3 text-xs font-semibold text-[var(--primary-blue)]">Edit</button>
             </div>
             <button
               type="button"
@@ -77,7 +79,7 @@ export const KanbanCard = ({ card, disabled = false, onEdit, onDelete }: KanbanC
               onPointerDown={stopDrag}
               onClick={() => void onDelete(card.id)}
               className="rounded-full border border-transparent px-2 py-1 text-xs font-semibold text-[var(--gray-text)] transition hover:border-[var(--stroke)] hover:text-[var(--navy-dark)] disabled:opacity-50"
-              aria-label={`Delete ${card.title}`}
+              aria-label={`Remove ${card.title}`}
             >
               Remove
             </button>

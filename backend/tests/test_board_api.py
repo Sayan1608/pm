@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -197,3 +199,42 @@ def test_missing_records_and_invalid_values_return_errors(client):
         ).status_code
         == 422
     )
+
+
+def test_concurrent_card_creation_keeps_positions_unique(client):
+    def create(index):
+        return client.post(
+            "/api/users/user/board/cards",
+            json={"column_id": "col-review", "title": f"Concurrent {index}"},
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(create, range(8)))
+
+    assert [result.status_code for result in results] == [201] * 8
+    board = client.get("/api/users/user/board").json()
+    review = next(
+        column for column in board["columns"] if column["id"] == "col-review"
+    )
+    assert len(review["cardIds"]) == 9
+    assert len(set(review["cardIds"])) == 9
+
+
+def test_concurrent_moves_leave_the_board_consistent(client):
+    board = client.get("/api/users/user/board").json()
+    card_ids = [card_id for column in board["columns"] for card_id in column["cardIds"]]
+
+    def move(card_id):
+        return client.patch(
+            f"/api/users/user/board/cards/{card_id}/move",
+            json={"column_id": "col-progress", "position": 0},
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(move, card_ids))
+
+    assert all(result.status_code == 200 for result in results)
+    updated = client.get("/api/users/user/board").json()
+    moved = [column for column in updated["columns"] if column["id"] == "col-progress"][0]
+    assert sorted(moved["cardIds"]) == sorted(card_ids)
+    assert len(updated["cards"]) == len(card_ids)

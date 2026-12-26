@@ -157,7 +157,7 @@ def test_malformed_ai_json_does_not_change_board(client, monkeypatch):
     )
 
     assert result.status_code == 502
-    assert result.json()["detail"] == "AI returned invalid structured output"
+    assert "could not be read as a board update" in result.json()["detail"]
     assert client.get("/api/users/user/board").json()["columns"][0]["cardIds"] == [
         "card-1",
         "card-2",

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BoardAssistant } from "@/components/BoardAssistant";
 import { chatWithBoard } from "@/lib/boardApi";
-import { initialData } from "@/lib/kanban";
+import { sampleBoard } from "@/test/board";
 
 vi.mock("@/lib/boardApi", () => ({ chatWithBoard: vi.fn() }));
 
@@ -13,7 +13,7 @@ describe("BoardAssistant", () => {
   it("shows the assistant reply and updates the visible board", async () => {
     const user = userEvent.setup();
     const onBoardChange = vi.fn();
-    const updatedBoard = structuredClone(initialData);
+    const updatedBoard = structuredClone(sampleBoard);
     updatedBoard.cards["card-1"].title = "Updated by assistant";
     vi.mocked(chatWithBoard).mockResolvedValue({
       response: "I updated that card.",
@@ -32,8 +32,8 @@ describe("BoardAssistant", () => {
   it("sends earlier exchanges as conversation history", async () => {
     const user = userEvent.setup();
     vi.mocked(chatWithBoard)
-      .mockResolvedValueOnce({ response: "There are five columns.", board: initialData })
-      .mockResolvedValueOnce({ response: "Backlog has two cards.", board: initialData });
+      .mockResolvedValueOnce({ response: "There are five columns.", board: sampleBoard })
+      .mockResolvedValueOnce({ response: "Backlog has two cards.", board: sampleBoard });
     render(<BoardAssistant onBoardChange={vi.fn()} />);
     const input = screen.getByLabelText("Message the board assistant");
 

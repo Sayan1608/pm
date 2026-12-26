@@ -1,7 +1,9 @@
 import json
+import os
+import secrets
 import sqlite3
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from app.board_ai import (
@@ -19,8 +21,16 @@ from app.openrouter import (
     request_structured_completion,
 )
 
-
 router = APIRouter(prefix="/api/ai", tags=["ai"])
+HISTORY_LIMIT = 10
+
+
+def require_showcase_token(x_showcase_token: str = Header(default="")) -> None:
+    """Gate AI requests when SHOWCASE_TOKEN is set, so a public deployment
+    cannot be used by anyone who finds the URL. Unset means open, for local use."""
+    expected = os.getenv("SHOWCASE_TOKEN")
+    if expected and not secrets.compare_digest(x_showcase_token, expected):
+        raise HTTPException(status_code=401, detail="AI access requires a valid token")
 
 
 class ConnectivityRequest(BaseModel):
@@ -64,13 +74,14 @@ def build_board_messages(
     )
     messages = [{"role": "system", "content": system_message}]
     messages.extend(
-        {"role": item.role, "content": item.content} for item in history
+        {"role": item.role, "content": item.content}
+        for item in history[-HISTORY_LIMIT:]
     )
     messages.append({"role": "user", "content": message})
     return messages
 
 
-@router.post("/connectivity")
+@router.post("/connectivity", dependencies=[Depends(require_showcase_token)])
 def check_connectivity(payload: ConnectivityRequest) -> dict[str, str]:
     try:
         return {"answer": request_completion(payload.message)}
@@ -80,7 +91,9 @@ def check_connectivity(payload: ConnectivityRequest) -> dict[str, str]:
         raise HTTPException(status_code=502, detail=str(error)) from None
 
 
-@router.post("/users/{username}/board")
+@router.post(
+    "/users/{username}/board", dependencies=[Depends(require_showcase_token)]
+)
 def chat_with_board(
     username: str,
     payload: BoardAIRequest,

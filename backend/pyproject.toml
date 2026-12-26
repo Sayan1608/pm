@@ -12,10 +12,16 @@ dependencies = [
 dev = [
     "httpx2>=2.18.2",
     "pytest>=9.2.0",
+    "ruff>=0.15.4",
 ]
 
 [tool.uv]
 package = false
+
+[tool.ruff.lint]
+# Pyflakes, error-class pycodestyle, and import sorting. B008 is excluded on
+# purpose: FastAPI's Depends() belongs in parameter defaults.
+select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

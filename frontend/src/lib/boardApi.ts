@@ -62,6 +62,18 @@ export type BoardChatResponse = {
   board: BoardData;
 };
 
+// A deployment that sets SHOWCASE_TOKEN requires this header on AI requests.
+// The token is never bundled: it comes from ?token=... in the shared link.
+const showcaseToken = (): string => {
+  try {
+    const fromUrl = new URLSearchParams(window.location.search).get("token");
+    if (fromUrl) sessionStorage.setItem("showcaseToken", fromUrl);
+    return sessionStorage.getItem("showcaseToken") ?? "";
+  } catch {
+    return "";
+  }
+};
+
 export const chatWithBoard = async (
   message: string,
   history: BoardChatMessage[]
@@ -69,8 +81,11 @@ export const chatWithBoard = async (
   const response = await fetch(boardAIUrl, {
     method: "POST",
     cache: "no-store",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message, history }),
+    headers: {
+      "Content-Type": "application/json",
+      "X-Showcase-Token": showcaseToken(),
+    },
+    body: JSON.stringify({ message, history: history.slice(-10) }),
   });
 
   if (!response.ok) {

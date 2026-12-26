@@ -3,10 +3,10 @@ from io import BytesIO
 from urllib.error import HTTPError
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app import ai_api, openrouter
 from app.main import create_app
-from fastapi.testclient import TestClient
 
 
 class FakeResponse:
@@ -146,3 +146,29 @@ def test_connectivity_endpoint_rejects_blank_message(tmp_path):
         response = client.post("/api/ai/connectivity", json={"message": "  "})
 
     assert response.status_code == 422
+
+
+def test_ai_routes_require_the_showcase_token_when_configured(monkeypatch, tmp_path):
+    monkeypatch.setenv("SHOWCASE_TOKEN", "secret-token")
+    monkeypatch.setattr(ai_api, "request_completion", lambda message: "4")
+    with TestClient(create_app(tmp_path / "token.sqlite3")) as client:
+        missing = client.post("/api/ai/connectivity", json={"message": "2+2"})
+        wrong = client.post(
+            "/api/ai/connectivity",
+            json={"message": "2+2"},
+            headers={"X-Showcase-Token": "guess"},
+        )
+        allowed = client.post(
+            "/api/ai/connectivity",
+            json={"message": "2+2"},
+            headers={"X-Showcase-Token": "secret-token"},
+        )
+        board = client.post(
+            "/api/ai/users/user/board",
+            json={"message": "Summarize the board."},
+        )
+
+    assert missing.status_code == 401
+    assert wrong.status_code == 401
+    assert allowed.json() == {"answer": "4"}
+    assert board.status_code == 401

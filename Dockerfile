@@ -25,6 +25,11 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/app ./app
 COPY --from=frontend-build /src/frontend/out ./app/static
 
+RUN useradd --create-home --uid 1001 app \
+    && mkdir -p /data \
+    && chown -R app:app /app /data
+USER app
+
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \

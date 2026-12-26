@@ -1,4 +1,61 @@
-import { expect, test, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
+
+const dragCardTitle = "Playwright drag card";
+const testCardTitles = [
+  "Playwright card",
+  "Edited Playwright card",
+  dragCardTitle,
+];
+
+// The suite runs against a shared board, so clear any cards a previous run
+// left behind before asserting on them.
+test.beforeEach(async ({ request }) => {
+  await removeTestCards(request);
+});
+
+const removeTestCards = async (request: APIRequestContext) => {
+  const board = await (await request.get("/api/users/user/board")).json();
+  const leftovers = Object.values(
+    board.cards as Record<string, { id: string; title: string }>
+  ).filter((card) => testCardTitles.includes(card.title));
+  for (const card of leftovers) {
+    await request.delete(`/api/users/user/board/cards/${card.id}`);
+  }
+};
+
+// Columns are taller than the viewport, and boundingBox() does not scroll, so
+// the card must be brought into view before its coordinates mean anything. The
+// drop point is the middle of the part of the target column that is on screen.
+const dragCardToColumn = async (page: Page, card: Locator, column: Locator) => {
+  await card.scrollIntoViewIfNeeded();
+  const cardBox = await card.boundingBox();
+  const columnBox = await column.boundingBox();
+  const viewport = page.viewportSize();
+  if (!cardBox || !columnBox || !viewport) {
+    throw new Error("Unable to resolve drag coordinates.");
+  }
+
+  const visibleTop = Math.max(columnBox.y, 0);
+  const visibleBottom = Math.min(columnBox.y + columnBox.height, viewport.height);
+  if (visibleBottom - visibleTop < 50) {
+    throw new Error("Target column is not visible enough to drop onto.");
+  }
+  const to = {
+    x: columnBox.x + columnBox.width / 2,
+    y: (visibleTop + visibleBottom) / 2,
+  };
+
+  await page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + cardBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+  await page.mouse.up();
+};
 
 const signIn = async (page: Page) => {
   await page.getByLabel("Username").fill("user");
@@ -62,11 +119,8 @@ test("loads the kanban board", async ({ page }) => {
   expect(staticAssetStatuses.every((status) => status === 200)).toBe(true);
 
   const health = await page.request.get("/api/health");
-  const hello = await page.request.get("/api/hello");
   expect(health.status()).toBe(200);
   expect(await health.json()).toEqual({ status: "ok" });
-  expect(hello.status()).toBe(200);
-  expect(await hello.json()).toEqual({ message: "Hello from FastAPI" });
 });
 
 test("persists rename and card create, edit, move, and delete", async ({ page }) => {
@@ -94,13 +148,7 @@ test("persists rename and card create, edit, move, and delete", async ({ page })
   await expect(card.getByText("Edited Playwright card")).toBeVisible();
 
   const targetColumn = page.getByTestId("column-col-review");
-  const cardBox = await card.boundingBox();
-  const columnBox = await targetColumn.boundingBox();
-  if (!cardBox || !columnBox) throw new Error("Unable to resolve drag coordinates.");
-  await page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + cardBox.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(columnBox.x + columnBox.width / 2, columnBox.y + 120, { steps: 12 });
-  await page.mouse.up();
+  await dragCardToColumn(page, card, targetColumn);
   await expect(targetColumn.getByText("Edited Playwright card")).toBeVisible();
 
   await page.reload();
@@ -110,36 +158,33 @@ test("persists rename and card create, edit, move, and delete", async ({ page })
   await expect(persistedCard).toBeVisible();
   await expect(page.getByTestId("column-col-review").getByText("Edited Playwright card")).toBeVisible();
 
-  await persistedCard.getByRole("button", { name: "Delete Edited Playwright card" }).click();
+  await persistedCard.getByRole("button", { name: "Remove Edited Playwright card" }).click();
   await expect(persistedCard).toHaveCount(0);
   await page.reload();
   await signIn(page);
   await expect(page.getByText("Edited Playwright card")).toHaveCount(0);
 });
 
-test("moves a card between columns", async ({ page }) => {
+test("moves a card between columns", async ({ page, request }) => {
+  // Bring its own card, so repeated runs do not drain the backlog.
+  const created = await request.post("/api/users/user/board/cards", {
+    data: { column_id: "col-backlog", title: dragCardTitle, details: "Dragged." },
+  });
+  expect(created.status()).toBe(201);
+
   await page.goto("/");
   await signIn(page);
-  const card = page.getByTestId("card-card-1");
+  const card = page
+    .getByTestId("column-col-backlog")
+    .locator('[data-testid^="card-card-"]')
+    .filter({ hasText: dragCardTitle });
+  await expect(card).toBeVisible();
+  const movedId = (await card.getAttribute("data-testid"))!;
   const targetColumn = page.getByTestId("column-col-review");
-  const cardBox = await card.boundingBox();
-  const columnBox = await targetColumn.boundingBox();
-  if (!cardBox || !columnBox) {
-    throw new Error("Unable to resolve drag coordinates.");
-  }
 
-  await page.mouse.move(
-    cardBox.x + cardBox.width / 2,
-    cardBox.y + cardBox.height / 2
-  );
-  await page.mouse.down();
-  await page.mouse.move(
-    columnBox.x + columnBox.width / 2,
-    columnBox.y + 120,
-    { steps: 12 }
-  );
-  await page.mouse.up();
-  await expect(targetColumn.getByTestId("card-card-1")).toBeVisible();
+  await dragCardToColumn(page, card, targetColumn);
+  await expect(targetColumn.getByTestId(movedId)).toBeVisible();
+  await removeTestCards(request);
 });
 
 test("shows a visible error when a board API mutation fails", async ({ page }) => {
@@ -196,4 +241,40 @@ test("chat shows a provider error and keeps the board visible", async ({ page })
 
   await expect(page.locator("aside").getByRole("alert")).toContainText("OpenRouter returned HTTP 503");
   await expect(page.locator('[data-testid^="column-"]')).toHaveCount(5);
+});
+
+test("explains a drag that is dropped while another change is saving", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page);
+
+  // Hold the create request open so a save is genuinely in flight.
+  let releaseCreate = () => {};
+  const held = new Promise<void>((resolve) => {
+    releaseCreate = resolve;
+  });
+  await page.route("**/api/users/user/board/cards", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await held;
+    await route.continue();
+  });
+
+  const backlog = page.getByTestId("column-col-backlog");
+  await backlog.getByRole("button", { name: /add a card/i }).click();
+  await backlog.getByPlaceholder("Card title").fill(dragCardTitle);
+  await backlog.getByRole("button", { name: /add card/i }).click();
+  await expect(page.getByText("Saving…")).toBeVisible();
+
+  const card = page
+    .getByTestId("column-col-review")
+    .locator('[data-testid^="card-card-"]')
+    .first();
+  await expect(card).toBeVisible();
+  await dragCardToColumn(page, card, page.getByTestId("column-col-done"));
+
+  await expect(page.locator('main p[role="alert"]')).toContainText(
+    "Another change is still saving"
+  );
+
+  releaseCreate();
+  await expect(page.getByText("Saving…")).toHaveCount(0);
 });

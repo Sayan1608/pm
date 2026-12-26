@@ -1,13 +1,20 @@
 import copy
+import sqlite3
 from collections.abc import Sequence
+from typing import Literal
 from uuid import uuid4
 
-import sqlite3
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
-from typing import Literal
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
-from app.board_api import read_board
-
+from app.board_api import POSITION_OFFSET, read_board
+from app.database import write_transaction
 
 BOARD_RESPONSE_SCHEMA = {
     "type": "object",
@@ -112,12 +119,26 @@ def parse_board_response(content: str) -> BoardAIResponse:
     try:
         return BoardAIResponse.model_validate_json(content)
     except (ValidationError, ValueError):
-        raise BoardChangeError("AI returned invalid structured output") from None
+        raise BoardChangeError(
+            "The AI reply could not be read as a board update. "
+            "Try again with a shorter request."
+        ) from None
 
 
 def apply_board_changes(
     connection: sqlite3.Connection, board_id: int, changes: Sequence[BoardChange]
 ) -> dict:
+    if not changes:
+        return read_board(connection, board_id)
+
+    with write_transaction(connection):
+        _apply_validated_changes(connection, board_id, changes)
+    return read_board(connection, board_id)
+
+
+def _apply_validated_changes(
+    connection: sqlite3.Connection, board_id: int, changes: Sequence[BoardChange]
+) -> None:
     board = read_board(connection, board_id)
     updated = copy.deepcopy(board)
     new_card_ids: set[str] = set()
@@ -163,28 +184,23 @@ def apply_board_changes(
                 raise BoardChangeError("AI requested a position outside the column")
             destination["cardIds"].insert(position, change.card_id)
 
-    if not changes:
-        return board
-
-    with connection:
-        connection.execute(
-            "UPDATE cards SET position = position + 1000000000 "
-            "WHERE column_id IN (SELECT id FROM board_columns WHERE board_id = ?)",
-            (board_id,),
-        )
-        for column in updated["columns"]:
-            for position, card_id in enumerate(column["cardIds"]):
-                card = updated["cards"][card_id]
-                if card_id in new_card_ids:
-                    connection.execute(
-                        "INSERT INTO cards (id, column_id, title, details, position) "
-                        "VALUES (?, ?, ?, ?, ?)",
-                        (card_id, column["id"], card["title"], card["details"], position),
-                    )
-                else:
-                    connection.execute(
-                        "UPDATE cards SET column_id = ?, title = ?, details = ?, position = ? "
-                        "WHERE id = ?",
-                        (column["id"], card["title"], card["details"], position, card_id),
-                    )
-    return read_board(connection, board_id)
+    connection.execute(
+        "UPDATE cards SET position = position + ? "
+        "WHERE column_id IN (SELECT id FROM board_columns WHERE board_id = ?)",
+        (POSITION_OFFSET, board_id),
+    )
+    for column in updated["columns"]:
+        for position, card_id in enumerate(column["cardIds"]):
+            card = updated["cards"][card_id]
+            if card_id in new_card_ids:
+                connection.execute(
+                    "INSERT INTO cards (id, column_id, title, details, position) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (card_id, column["id"], card["title"], card["details"], position),
+                )
+            else:
+                connection.execute(
+                    "UPDATE cards SET column_id = ?, title = ?, details = ?, "
+                    "position = ? WHERE id = ?",
+                    (column["id"], card["title"], card["details"], position, card_id),
+                )

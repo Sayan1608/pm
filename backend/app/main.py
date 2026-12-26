@@ -27,10 +27,6 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @application.get("/api/hello")
-    def hello() -> dict[str, str]:
-        return {"message": "Hello from FastAPI"}
-
     application.include_router(board_router)
     application.include_router(ai_router)
 

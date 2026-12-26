@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, vi } from "vitest";
 import { AuthGate } from "@/components/AuthGate";
 import { getBoard } from "@/lib/boardApi";
-import { initialData } from "@/lib/kanban";
+import { sampleBoard } from "@/test/board";
 
 vi.mock("@/lib/boardApi", () => ({
   getBoard: vi.fn(),
@@ -15,7 +15,7 @@ vi.mock("@/lib/boardApi", () => ({
 }));
 
 describe("AuthGate", () => {
-  beforeEach(() => vi.mocked(getBoard).mockResolvedValue(structuredClone(initialData)));
+  beforeEach(() => vi.mocked(getBoard).mockResolvedValue(structuredClone(sampleBoard)));
   it("shows the sign-in form and keeps the board hidden initially", () => {
     render(<AuthGate />);
 
