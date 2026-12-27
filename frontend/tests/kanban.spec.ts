@@ -365,3 +365,49 @@ test("closes the add-card dialog on Escape and on a click outside it", async ({ 
   await expect(dialog).toHaveCount(0);
   await expect(page.locator('[data-testid^="column-"]')).toHaveCount(5);
 });
+
+// A column with cards is chosen by its own cards; an empty one has none, so a
+// distance-based collision strategy never picks it and the card lands in a
+// neighbouring column instead. Drop into an emptied column to keep that fixed.
+test("moves a card into a column that has no cards", async ({ page, request }) => {
+  const emptyColumnId = "col-progress";
+  const board = await (await request.get("/api/users/user/board")).json();
+  const parked = board.columns.find(
+    (column: { id: string }) => column.id === emptyColumnId
+  ).cardIds as string[];
+  const park = async (cardId: string, columnId: string) =>
+    request.patch(`/api/users/user/board/cards/${cardId}/move`, {
+      data: { column_id: columnId, position: 0 },
+    });
+
+  for (const cardId of parked) await park(cardId, "col-done");
+  const created = await request.post("/api/users/user/board/cards", {
+    data: { column_id: "col-backlog", title: dragCardTitle, details: "Dropped into an empty column." },
+  });
+  expect(created.status()).toBe(201);
+
+  try {
+    await page.goto("/");
+    await signIn(page);
+    const target = page.getByTestId(`column-${emptyColumnId}`);
+    await expect(target.getByText("Drop a card here")).toBeVisible();
+
+    const card = page
+      .getByTestId("column-col-backlog")
+      .locator('[data-testid^="card-card-"]')
+      .filter({ hasText: dragCardTitle });
+    await expect(card).toBeVisible();
+    const movedId = (await card.getAttribute("data-testid"))!;
+
+    await dragCardToColumn(page, card, target);
+    await expect(target.getByTestId(movedId)).toBeVisible();
+
+    // It is really in that column, not just painted there.
+    await page.reload();
+    await signIn(page);
+    await expect(page.getByTestId(`column-${emptyColumnId}`).getByTestId(movedId)).toBeVisible();
+  } finally {
+    await removeTestCards(request);
+    for (const cardId of [...parked].reverse()) await park(cardId, emptyColumnId);
+  }
+});

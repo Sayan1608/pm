@@ -7,7 +7,9 @@ import {
   PointerSensor,
   useSensor,
   useSensors,
-  closestCorners,
+  pointerWithin,
+  rectIntersection,
+  type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
@@ -26,6 +28,20 @@ import { moveCard, type BoardData } from "@/lib/kanban";
 
 type KanbanBoardProps = {
   onSignOut?: () => void;
+};
+
+// Resolve the drop from what the pointer is actually inside, not from rect
+// distance. Grid rows stretch every column to the height of the tallest, so a
+// distance measure scores an empty column's corners as far from a card dropped
+// in its middle, and cards in the neighbouring column win instead: the card
+// then lands one column over, or back where it started. Inside a column the
+// pointer is within both the column and any card under it, and pointerWithin
+// orders by distance to each rect's centre, so the card still wins when there
+// is one. rectIntersection covers the gaps between columns, where the pointer
+// is inside nothing.
+const collisionDetection: CollisionDetection = (args) => {
+  const pointerCollisions = pointerWithin(args);
+  return pointerCollisions.length > 0 ? pointerCollisions : rectIntersection(args);
 };
 
 export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
@@ -169,7 +185,7 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
         <section className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_360px]">
           <DndContext
             sensors={sensors}
-            collisionDetection={closestCorners}
+            collisionDetection={collisionDetection}
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
           >
