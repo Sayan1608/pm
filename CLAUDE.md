@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project instructions
 
-`AGENTS.md` at the repo root holds the business requirements, technical decisions, color palette, and coding standards; read it first. `backend/AGENTS.md`, `frontend/AGENTS.md`, and `scripts/AGENTS.md` describe each area. `docs/PLAN.md` is the authoritative build log: Parts 1-11 are complete, each with its own tests, implementation decisions, and verification record. Update `docs/PLAN.md` when finishing work that corresponds to a part.
+`AGENTS.md` at the repo root holds the business requirements, technical decisions, color palette, and coding standards; read it first. `backend/AGENTS.md`, `frontend/AGENTS.md`, and `scripts/AGENTS.md` describe each area. `docs/PLAN.md` is the authoritative build log: Parts 1-13 are complete, each with its own tests, implementation decisions, and verification record. Update `docs/PLAN.md` when finishing work that corresponds to a part.
 
 ## Commands
 

@@ -71,11 +71,13 @@ describe("KanbanBoard backend integration", () => {
 
     const column = (await screen.findAllByTestId(/column-/i))[0];
     await user.click(within(column).getByRole("button", { name: /add a card/i }));
-    await user.type(within(column).getByPlaceholderText("Card title"), "New card");
-    await user.type(within(column).getByPlaceholderText("Details"), "Notes");
-    await user.click(within(column).getByRole("button", { name: "Add card" }));
+    const addDialog = screen.getByRole("dialog", { name: "Add a card" });
+    await user.type(within(addDialog).getByPlaceholderText("Card title"), "New card");
+    await user.type(within(addDialog).getByPlaceholderText("Details"), "Notes");
+    await user.click(within(addDialog).getByRole("button", { name: "Add card" }));
     expect(await within(column).findByText("New card")).toBeInTheDocument();
     expect(createCard).toHaveBeenCalledWith("col-backlog", "New card", "Notes");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     const newCard = within(column).getByTestId("card-card-new");
     await user.click(within(newCard).getByRole("button", { name: "Edit" }));
@@ -88,6 +90,8 @@ describe("KanbanBoard backend integration", () => {
     expect(editCard).toHaveBeenCalledWith("card-new", "Edited card", "Updated");
 
     await user.click(within(column).getByRole("button", { name: "Remove Edited card" }));
+    const deleteDialog = screen.getByRole("dialog", { name: "Delete this card?" });
+    await user.click(within(deleteDialog).getByRole("button", { name: "Delete card" }));
     await waitFor(() => expect(within(column).queryByText("Edited card")).not.toBeInTheDocument());
     expect(deleteCard).toHaveBeenCalledWith("card-new");
   });
@@ -163,6 +167,57 @@ describe("KanbanBoard backend integration", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Service unavailable");
     expect(input).toHaveValue("Backlog");
+  });
+
+  it("does not delete a card when the confirmation is dismissed", async () => {
+    const user = userEvent.setup();
+    render(<KanbanBoard />);
+    const column = (await screen.findAllByTestId(/column-/i))[0];
+
+    await user.click(within(column).getByRole("button", { name: "Remove Align roadmap themes" }));
+    const dialog = screen.getByRole("dialog", { name: "Delete this card?" });
+    expect(dialog).toHaveTextContent("Align roadmap themes");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(deleteCard).not.toHaveBeenCalled();
+    expect(within(column).getByText("Align roadmap themes")).toBeInTheDocument();
+
+    // Escape closes it too, and still does not delete.
+    await user.click(within(column).getByRole("button", { name: "Remove Align roadmap themes" }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(deleteCard).not.toHaveBeenCalled();
+  });
+
+  it("keeps the add-card dialog and its text when the save fails", async () => {
+    const user = userEvent.setup();
+    vi.mocked(createCard).mockRejectedValue(new Error("Database unavailable"));
+    render(<KanbanBoard />);
+    const column = (await screen.findAllByTestId(/column-/i))[0];
+
+    await user.click(within(column).getByRole("button", { name: /add a card/i }));
+    const dialog = screen.getByRole("dialog", { name: "Add a card" });
+    await user.type(within(dialog).getByPlaceholderText("Card title"), "Typed but rejected");
+    await user.click(within(dialog).getByRole("button", { name: "Add card" }));
+
+    // The dialog covers the board header, so it repeats the reason itself.
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Could not add the card: Database unavailable"
+    );
+    expect(screen.getByRole("dialog", { name: "Add a card" })).toBeInTheDocument();
+    expect(within(dialog).getByPlaceholderText("Card title")).toHaveValue("Typed but rejected");
+  });
+
+  it("names the column the add-card dialog will add to", async () => {
+    const user = userEvent.setup();
+    render(<KanbanBoard />);
+    const columns = await screen.findAllByTestId(/column-/i);
+
+    await user.click(within(columns[1]).getByRole("button", { name: /add a card/i }));
+    expect(screen.getByRole("dialog", { name: "Add a card" })).toHaveTextContent(
+      `The card is added to ${sampleBoard.columns[1].title}.`
+    );
   });
 
   it("renders a column whose card id has no matching card", async () => {

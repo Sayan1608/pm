@@ -24,8 +24,8 @@ export const SignIn = ({ onSignIn }: SignInProps) => {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-6 py-12">
-      <section className="w-full max-w-md rounded-[32px] border border-[var(--stroke)] bg-white/90 p-8 shadow-[var(--shadow)] backdrop-blur">
+    <main className="flex min-h-screen items-center justify-center px-4 py-10 sm:px-6 sm:py-12">
+      <section className="w-full max-w-md rounded-[28px] border border-[var(--stroke)] bg-white/90 p-6 shadow-[var(--shadow)] backdrop-blur sm:rounded-[32px] sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[var(--gray-text)]">
           Kanban Studio
         </p>

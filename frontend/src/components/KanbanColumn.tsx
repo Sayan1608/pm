@@ -9,6 +9,7 @@ import { NewCardForm } from "@/components/NewCardForm";
 type KanbanColumnProps = {
   column: Column;
   cards: Card[];
+  error?: string | null;
   disabled?: boolean;
   onRename: (columnId: string, title: string) => Promise<boolean>;
   onAddCard: (columnId: string, title: string, details: string) => Promise<boolean>;
@@ -19,6 +20,7 @@ type KanbanColumnProps = {
 export const KanbanColumn = ({
   column,
   cards,
+  error,
   disabled = false,
   onRename,
   onAddCard,
@@ -33,7 +35,8 @@ export const KanbanColumn = ({
     <section
       ref={setNodeRef}
       className={clsx(
-        "flex min-h-[520px] flex-col rounded-3xl border border-[var(--stroke)] bg-[var(--surface-strong)] p-4 shadow-[var(--shadow)] transition",
+        "flex min-w-0 flex-col rounded-3xl border border-[var(--stroke)] bg-[var(--surface-strong)] p-4 shadow-[var(--shadow)] transition",
+        "min-h-[260px] lg:min-h-[520px]",
         isOver && "ring-2 ring-[var(--accent-yellow)]"
       )}
       data-testid={`column-${column.id}`}
@@ -63,7 +66,7 @@ export const KanbanColumn = ({
               if (event.key === "Enter") event.currentTarget.blur();
               if (event.key === "Escape") setDraftTitle(null);
             }}
-            className="mt-3 w-full bg-transparent font-display text-lg font-semibold text-[var(--navy-dark)] outline-none"
+            className="mt-3 w-full rounded-lg bg-transparent font-display text-lg font-semibold text-[var(--navy-dark)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-blue)]"
             aria-label="Column title"
           />
         </div>
@@ -88,6 +91,8 @@ export const KanbanColumn = ({
       </div>
       <NewCardForm
         disabled={disabled}
+        columnTitle={column.title}
+        error={error}
         onAdd={(cardTitle, details) => onAddCard(column.id, cardTitle, details)}
       />
     </section>

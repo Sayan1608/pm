@@ -44,7 +44,7 @@ export const BoardAssistant = ({ onBoardChange }: BoardAssistantProps) => {
   };
 
   return (
-    <aside className="flex h-[680px] min-h-[520px] flex-col overflow-hidden rounded-[28px] border border-[var(--stroke)] bg-white/90 shadow-[var(--shadow)] backdrop-blur">
+    <aside className="flex h-[32rem] min-h-[20rem] flex-col overflow-hidden rounded-[28px] sm:h-[42.5rem] border border-[var(--stroke)] bg-white/90 shadow-[var(--shadow)] backdrop-blur">
       <header className="border-b border-[var(--stroke)] px-5 py-4">
         <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--gray-text)]">
           Board assistant

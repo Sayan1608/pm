@@ -143,12 +143,12 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
       <div className="pointer-events-none absolute left-0 top-0 h-[420px] w-[420px] -translate-x-1/3 -translate-y-1/3 rounded-full bg-[radial-gradient(circle,_rgba(32,157,215,0.25)_0%,_rgba(32,157,215,0.05)_55%,_transparent_70%)]" />
       <div className="pointer-events-none absolute bottom-0 right-0 h-[520px] w-[520px] translate-x-1/4 translate-y-1/4 rounded-full bg-[radial-gradient(circle,_rgba(117,57,145,0.18)_0%,_rgba(117,57,145,0.05)_55%,_transparent_75%)]" />
 
-      <main className="relative mx-auto flex min-h-screen max-w-[1800px] flex-col gap-8 px-6 pb-16 pt-12">
-        <header className="flex flex-col gap-6 rounded-[32px] border border-[var(--stroke)] bg-white/80 p-8 shadow-[var(--shadow)] backdrop-blur">
+      <main className="relative mx-auto flex min-h-screen max-w-[1800px] flex-col gap-6 px-4 pb-12 pt-8 sm:gap-8 sm:px-6 sm:pb-16 sm:pt-12">
+        <header className="flex flex-col gap-6 rounded-[28px] border border-[var(--stroke)] bg-white/80 p-5 sm:rounded-[32px] sm:p-8 shadow-[var(--shadow)] backdrop-blur">
           <div className="flex flex-wrap items-start justify-between gap-6">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.35em] text-[var(--gray-text)]">Single Board Kanban</p>
-              <h1 className="mt-3 font-display text-4xl font-semibold text-[var(--navy-dark)]">Kanban Studio</h1>
+              <h1 className="mt-3 font-display text-3xl font-semibold sm:text-4xl text-[var(--navy-dark)]">Kanban Studio</h1>
               <p className="mt-3 max-w-xl text-sm leading-6 text-[var(--gray-text)]">Keep momentum visible. Rename columns, drag cards between stages, and capture quick notes without getting buried in settings.</p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -173,13 +173,14 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
           >
-            <section className="grid gap-6 lg:grid-cols-5">
+            <section className="grid min-w-0 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3 xl:grid-cols-5">
               {board.columns.map((column) => (
                 <KanbanColumn
                   key={column.id}
                   column={column}
                   cards={column.cardIds.flatMap((cardId) => board.cards[cardId] ?? [])}
                   disabled={isSaving}
+                  error={error}
                   onRename={handleRenameColumn}
                   onAddCard={handleAddCard}
                   onEditCard={handleEditCard}

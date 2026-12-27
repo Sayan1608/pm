@@ -32,9 +32,11 @@ const removeTestCards = async (request: APIRequestContext) => {
 // Columns are taller than the viewport, and boundingBox() does not scroll, so
 // the card must be brought into view before its coordinates mean anything. The
 // drop point is the middle of the part of the target column that is on screen.
+// The drag listeners live on the card's grip handle, not its body, so the
+// press has to start there.
 const dragCardToColumn = async (page: Page, card: Locator, column: Locator) => {
   await card.scrollIntoViewIfNeeded();
-  const cardBox = await card.boundingBox();
+  const cardBox = await card.getByRole("button", { name: /^Drag / }).boundingBox();
   const columnBox = await column.boundingBox();
   const viewport = page.viewportSize();
   if (!cardBox || !columnBox || !viewport) {
@@ -135,9 +137,12 @@ test("persists rename and card create, edit, move, and delete", async ({ page })
 
   const firstColumn = page.locator('[data-testid^="column-"]').first();
   await firstColumn.getByRole("button", { name: /add a card/i }).click();
-  await firstColumn.getByPlaceholder("Card title").fill("Playwright card");
-  await firstColumn.getByPlaceholder("Details").fill("Added via e2e.");
-  await firstColumn.getByRole("button", { name: /add card/i }).click();
+  const addDialog = page.getByRole("dialog", { name: "Add a card" });
+  await expect(addDialog).toBeVisible();
+  await addDialog.getByPlaceholder("Card title").fill("Playwright card");
+  await addDialog.getByPlaceholder("Details").fill("Added via e2e.");
+  await addDialog.getByRole("button", { name: "Add card", exact: true }).click();
+  await expect(addDialog).toHaveCount(0);
   const createdCard = page.locator('[data-testid^="card-card-"]').filter({ hasText: "Playwright card" });
   await expect(createdCard).toBeVisible();
   const card = page.getByTestId((await createdCard.getAttribute("data-testid"))!);
@@ -159,6 +164,16 @@ test("persists rename and card create, edit, move, and delete", async ({ page })
   await expect(page.getByTestId("column-col-review").getByText("Edited Playwright card")).toBeVisible();
 
   await persistedCard.getByRole("button", { name: "Remove Edited Playwright card" }).click();
+  const deleteDialog = page.getByRole("dialog", { name: "Delete this card?" });
+  await expect(deleteDialog).toContainText("Edited Playwright card");
+  await deleteDialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(deleteDialog).toHaveCount(0);
+  await expect(persistedCard).toBeVisible();
+
+  await persistedCard.getByRole("button", { name: "Remove Edited Playwright card" }).click();
+  await page.getByRole("dialog", { name: "Delete this card?" })
+    .getByRole("button", { name: "Delete card" })
+    .click();
   await expect(persistedCard).toHaveCount(0);
   await page.reload();
   await signIn(page);
@@ -247,21 +262,21 @@ test("explains a drag that is dropped while another change is saving", async ({ 
   await page.goto("/");
   await signIn(page);
 
-  // Hold the create request open so a save is genuinely in flight.
-  let releaseCreate = () => {};
+  // Hold a rename open so a save is genuinely in flight. A rename is used
+  // rather than a card create because the add-card dialog stays open over the
+  // board until its save returns, leaving nothing to drag.
+  let releaseRename = () => {};
   const held = new Promise<void>((resolve) => {
-    releaseCreate = resolve;
+    releaseRename = resolve;
   });
-  await page.route("**/api/users/user/board/cards", async (route) => {
-    if (route.request().method() !== "POST") return route.continue();
+  await page.route("**/api/users/user/board/columns/col-backlog", async (route) => {
     await held;
     await route.continue();
   });
 
-  const backlog = page.getByTestId("column-col-backlog");
-  await backlog.getByRole("button", { name: /add a card/i }).click();
-  await backlog.getByPlaceholder("Card title").fill(dragCardTitle);
-  await backlog.getByRole("button", { name: /add card/i }).click();
+  const title = page.getByTestId("column-col-backlog").getByLabel("Column title");
+  await title.fill("Saving slowly");
+  await title.press("Enter");
   await expect(page.getByText("Saving…")).toBeVisible();
 
   const card = page
@@ -275,6 +290,78 @@ test("explains a drag that is dropped while another change is saving", async ({ 
     "Another change is still saving"
   );
 
-  releaseCreate();
+  releaseRename();
   await expect(page.getByText("Saving…")).toHaveCount(0);
+});
+
+const viewports = [
+  { name: "phone", width: 390, height: 844 },
+  { name: "tablet", width: 768, height: 1024 },
+  { name: "laptop", width: 1280, height: 720 },
+];
+
+for (const viewport of viewports) {
+  test(`lays out without horizontal overflow on a ${viewport.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto("/");
+    await signIn(page);
+    await expect(page.locator('[data-testid^="column-"]')).toHaveCount(5);
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    // One pixel of slack for sub-pixel rounding at fractional widths.
+    expect(overflow).toBeLessThanOrEqual(1);
+
+    // The board header and the assistant both stay on screen at every width.
+    await expect(page.getByRole("heading", { name: "Kanban Studio" })).toBeVisible();
+    await expect(page.getByLabel("Message the board assistant")).toBeVisible();
+  });
+}
+
+test("the add-card dialog is usable at phone width", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await signIn(page);
+
+  const backlog = page.getByTestId("column-col-backlog");
+  await backlog.scrollIntoViewIfNeeded();
+  await backlog.getByRole("button", { name: /add a card/i }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Add a card" });
+  await expect(dialog).toBeVisible();
+  const panel = (await dialog.boundingBox())!;
+  expect(panel.x).toBeGreaterThanOrEqual(0);
+  expect(panel.x + panel.width).toBeLessThanOrEqual(390);
+  expect(panel.height).toBeLessThanOrEqual(844);
+
+  await dialog.getByPlaceholder("Card title").fill("Playwright card");
+  await dialog.getByRole("button", { name: "Add card", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    backlog.locator('[data-testid^="card-card-"]').filter({ hasText: "Playwright card" })
+  ).toBeVisible();
+
+  await removeTestCards(request);
+});
+
+test("closes the add-card dialog on Escape and on a click outside it", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page);
+
+  const backlog = page.getByTestId("column-col-backlog");
+  const trigger = backlog.getByRole("button", { name: /add a card/i });
+  const dialog = page.getByRole("dialog", { name: "Add a card" });
+
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  // Click the backdrop, well clear of the panel.
+  await page.getByTestId("modal-overlay").click({ position: { x: 10, y: 10 } });
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('[data-testid^="column-"]')).toHaveCount(5);
 });

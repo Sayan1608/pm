@@ -15,6 +15,7 @@ Keep the implementation focused on these requirements. Use the versions and idio
 - Part 3 is complete, including dependency remediation and verification.
 - Part 4 is complete.
 - Parts 5, 6, and 7 are complete. The user approved the Part 5 schema. Backend, frontend unit, and Docker browser integration checks passed for Parts 6 and 7.
+- Parts 8 through 13 are complete. Part 13 added the add-card and delete-card dialogs and the responsive layout, verified against the running container.
 
 ## Part 1: Planning and frontend documentation
 
@@ -194,9 +195,30 @@ The showcase token was verified end to end in a browser against a container with
 
 **Live deployment verification (commit `48ded51`):** `SHOWCASE_TOKEN` is set on Render service `pm-showcase-4ckb` and the gate was checked against https://pm-showcase-4ckb.onrender.com. `/api/health` returned `{"status":"ok"}`, a missing and a wrong `X-Showcase-Token` both returned 401 `AI access requires a valid token`, and `/api/users/user/board` still returned 200, which is the intended split. A request carrying the correct token passed the gate and reached the provider, where `z-ai/glm-5.3:free` returned HTTP 429, surfaced as 502 `OpenRouter returned HTTP 429`; the free model is rate limited as Part 11 already records, so a model answer through the public service remains unverified for provider reasons rather than code reasons. The gate runs ahead of request validation: an authenticated request with an empty body returns 422 `Field required: message`, which an unauthenticated one never reaches.
 
-**Reachability note:** the `isSaving` guard in `saveBoard` cannot be reached from the UI, because every button and field is disabled while a save runs, and browsers suppress implicit Enter submission when the submit button is disabled. The one affordance that stays live during a save is dragging, so that path now reports "Another change is still saving" and a Playwright test holds a create request open and drags while it is in flight.
+**Reachability note:** the `isSaving` guard in `saveBoard` cannot be reached from the UI, because every button and field is disabled while a save runs, and browsers suppress implicit Enter submission when the submit button is disabled. The one affordance that stays live during a save is dragging, so that path now reports "Another change is still saving" and a Playwright test holds a column rename open and drags while it is in flight.
 
 **Not done:** L1 in the review (merging the two board-loading paths) is left as it was, because `react-hooks/set-state-in-effect` requires the split. Every other finding is addressed; `docs/code_review.md` carries the per-finding status.
+
+## Part 13: Dialogs and responsive layout
+
+- [x] Add a card through a dialog instead of an inline form in the column.
+- [x] Confirm a card deletion in a dialog before the card is removed.
+- [x] Keep the layout usable from phone width up, with no horizontal overflow.
+- [x] Cover both dialogs and the responsive layout with tests.
+
+**Dialogs:** `Modal` is one shared accessible dialog: `role="dialog"` with `aria-modal`, labelled by its heading and described by its subtitle, focus moved to the first control on open and returned to the trigger on close, Tab cycling inside the panel, and close on Escape or a backdrop click. It is a portal into `document.body`, so the overlay cannot be clipped by the board or stacked under a column, and a dialog opened from a column is queried as a dialog rather than inside that column. Body scrolling is locked while it is open.
+
+**Add a card:** the column keeps the "Add a card" button and the dialog holds the labelled title and details fields. A failed save keeps the dialog and the typed text, so the work is not lost, and repeats the reason inside the dialog because the dialog covers the board header that normally reports it.
+
+**Delete a card:** "Remove" now opens a confirmation naming the card, with Cancel focused first and the destructive action second. The dialog closes on confirm whether the request succeeds or fails, because a failure is reported in the board header, which the dialog would otherwise cover.
+
+**Responsive layout:** columns stack at phone width, go two across at `sm`, three at `lg`, and five at `xl`, which keeps the five-column desktop board unchanged; the assistant still moves beside the board at `2xl`. Column minimum height, page padding, heading size, sign-in card, and the assistant panel all step up at `sm`. Dialogs are full-width sheets on a phone and centred panels from `sm` up. Next.js already emits the `width=device-width` viewport meta, which was checked in the exported HTML rather than assumed.
+
+**Touch drag, with evidence:** dnd-kit needs `touch-action: none` on whatever starts a drag, and on the card body that would stop a phone scrolling the page. The listeners therefore moved to a grip handle in the card header. Checked with a CDP touch sequence against the running container on an emulated Pixel 7: a touch press on the handle activates the drag, shown by the overlay rendering a second copy of the card, while the same press on the card body does not and the page scrolls instead. Moving the listeners also removed the `stopDrag` pointer-down workarounds that the whole-card drag needed on every button.
+
+**Tests:** 29 Vitest, including four for `Modal` and three board tests for the dialogs, and 14 Playwright, including no-horizontal-overflow checks at 390, 768, and 1280 px wide, the add-card dialog at phone width, and Escape and backdrop dismissal. The drag-while-saving browser test now holds a column rename open rather than a card create: with the add-card dialog over the board there is nothing left to drag.
+
+**Success criteria:** Adding and deleting a card each go through a dialog that is keyboard accessible and dismissible; the board, sign-in, and assistant render without horizontal overflow from 390 px up; cards can still be dragged by mouse and by touch; and every earlier part keeps its behaviour, proven by the existing suites still passing.
 
 ## Approval gates
 
@@ -205,6 +227,6 @@ The showcase token was verified end to end in a browser against a container with
 
 ## Completion
 
-- [x] Parts 2–10 meet their success criteria and the user-approved scope.
+- [x] Parts 2–13 meet their success criteria and the user-approved scope.
 - [x] The documented checks pass, including an end-to-end run using Docker.
 - [x] Setup and operation instructions are concise and match the scripts and runtime configuration.

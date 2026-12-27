@@ -4,7 +4,7 @@
 
 This directory contains a Next.js App Router frontend for the Kanban Studio demo. The home route shows a client-side demo sign-in before loading the board for `user` from the FastAPI backend. The fixed `user` / `password` credentials are in the browser bundle and are not secure authentication. Board changes are saved through the API and persist in SQLite. The signed-in board includes an AI assistant sidebar that sends board questions and card change requests to FastAPI.
 
-The board currently has five seeded columns. Users can rename column titles, add, edit, and remove cards, and drag cards within or between columns. The UI uses the project's yellow, blue, purple, navy, and gray palette, with Tailwind CSS utilities and CSS variables in `src/app/globals.css`.
+The board currently has five seeded columns. Users can rename column titles, add, edit, and remove cards, and drag cards within or between columns. Adding a card and deleting a card each open a dialog; cards are dragged by the grip handle in the card header. The UI uses the project's yellow, blue, purple, navy, and gray palette, with Tailwind CSS utilities and CSS variables in `src/app/globals.css`.
 
 ## Structure
 
@@ -15,10 +15,11 @@ The board currently has five seeded columns. Users can rename column titles, add
 - `src/components/SignIn.tsx`: demo credential form and invalid-credential message.
 - `src/components/KanbanBoard.tsx`: board loading, API-backed mutations, drag-and-drop handling, and visible loading/error states.
 - `src/components/BoardAssistant.tsx`: AI conversation, request/loading/error states, and applying returned board state.
-- `src/components/KanbanColumn.tsx`: editable column title, card list, drop target, and add-card form.
-- `src/components/KanbanCard.tsx`: sortable card, inline edit form, and remove action.
+- `src/components/KanbanColumn.tsx`: editable column title, card list, drop target, and add-card trigger.
+- `src/components/KanbanCard.tsx`: sortable card, drag handle, inline edit form, and remove action with a confirmation dialog.
 - `src/components/KanbanCardPreview.tsx`: drag overlay preview.
-- `src/components/NewCardForm.tsx`: add-card form.
+- `src/components/NewCardForm.tsx`: add-card trigger and its dialog form.
+- `src/components/Modal.tsx`: the shared dialog used by the add-card and delete-card flows.
 - `src/lib/kanban.ts`: board/card/column types and card movement helpers.
 - `src/lib/boardApi.ts`: same-origin API calls for loading and mutating the user's board, including AI chat.
 - `src/test/board.ts`: the sample board fixture used by tests. It mirrors the seed data in `backend/app/database.py`, which is the only board the app actually loads.
@@ -54,5 +55,9 @@ Playwright tests require the Docker app to be running on port 8000. Set `PLAYWRI
 
 - Inline edit state is derived from props: `KanbanCard` keeps a `draft` that is null when not editing, and `KanbanColumn` keeps `draftTitle` the same way. Do not seed editing state with `useState(card.title)`; the initializer runs once per mount, so a card changed by the assistant would re-open with a stale value and overwrite it on save.
 - `KanbanBoard` loads the board twice over: a promise chain on mount and `loadBoard` for Retry. They share handlers but are not merged, because `react-hooks/set-state-in-effect` rejects calling a state-setting function directly in an effect body.
+- The board is responsive by breakpoint: columns stack at phone width, go two across at `sm`, three at `lg`, and five at `xl`; the assistant moves beside the board at `2xl`. Playwright asserts no horizontal overflow at phone, tablet, and laptop widths, so keep new fixed widths out of the board layout.
+- `KanbanCard` carries the dnd-kit listeners on its grip handle, not the card body. A touch drag needs `touch-action: none`, and on the body that would stop the page scrolling on a phone. The Playwright `dragCardToColumn` helper presses the handle for this reason.
+- `Modal` is a portal into `document.body`, so a dialog opened from a column is not queried inside that column: scope to `getByRole("dialog")`. It focuses its first control, cycles Tab inside itself, and closes on Escape or a backdrop click.
+- The add-card dialog stays open when a save fails, to keep the typed text, and repeats the board error inside the dialog because it covers the header banner. The drag-while-saving Playwright test therefore holds a column rename open, not a card create: with the dialog up there is nothing to drag.
 - Playwright drags must bring the card into view first and drop inside the visible part of the target column. Columns are taller than the viewport and `boundingBox()` does not scroll, so measuring without scrolling yields off-screen coordinates and the card lands somewhere arbitrary. Use the `dragCardToColumn` helper.
 - The browser suite runs against a shared board. It clears its own fixture cards before each test and creates whatever it needs, so runs stay repeatable.
